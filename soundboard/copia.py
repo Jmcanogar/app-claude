@@ -7,7 +7,7 @@ from pathlib import Path
 
 import temas
 
-BY_SOUND = ("keys", "volumes", "section_of", "trims")
+BY_SOUND = ("keys", "volumes", "section_of", "trims", "favorites")
 SETTINGS = "ajustes.json"
 FOLDER = "sonidos/"
 PHOTOS = "fondos/"
@@ -68,6 +68,7 @@ def _clean(raw, names, extra, valid_keys):
         "section_of": {n: s for n, s in part("section_of").items() if n in names and s in sections},
         "trims": {n: t for n, t in part("trims").items() if n in names and isinstance(t, list) and len(t) == 2
                   and all(_number(x, 0, 1e6) for x in t) and t[0] < t[1]},
+        "favorites": {n: True for n, on in part("favorites").items() if n in names and on is True},
         "sections": sections, "themes": themes,
         "theme": raw["theme"] if isinstance(raw.get("theme"), str) else None,
         "order": [n for n in dict.fromkeys(x for x in order if isinstance(x, str)) if n in names],

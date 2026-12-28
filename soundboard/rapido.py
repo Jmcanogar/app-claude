@@ -141,8 +141,8 @@ class QuickMenu(tk.Toplevel):
         self.rows = []
         wanted = self.find(text)
         for i, (name, title, color, key) in enumerate(s for s in self.sounds if s[0] in wanted):
-            pad = Part(self, self.fonts["title"], 9, anchor="w")
-            dot = Part(self, self.fonts["small"], 12)
+            pad = Part(self, self.fonts["title"], c.R(9), anchor="w")
+            dot = Part(self, self.fonts["small"], 12 if c.R(1) else 0)
             combo = Part(self, self.fonts["small"], anchor="e")
             x, y, w, h = i % COLUMNS * cell + px(3), i // COLUMNS * px(ROW), cell - px(6), px(ROW - 6)
             taken = self.fonts["small"].measure(key) + px(16) if key else 0

@@ -52,7 +52,7 @@ class KeysView(ctk.CTkFrame):
         self.menu_key = self._card(0, "Menú rápido", "Púlsalo en cualquier sitio y sale una lista pequeña con tus "
                                    "sonidos. Eliges uno y se cierra.", app.MENU, ("Probarlo", app._toggle_quick))
         self.stop_key = self._card(1, "Parar todo", "Corta todos los sonidos a la vez, también dentro de un juego.", app.STOP)
-        card = ctk.CTkFrame(self, fg_color=c.PANEL, corner_radius=12, border_width=1, border_color=c.CARD)
+        card = ctk.CTkFrame(self, fg_color=c.PANEL, corner_radius=c.R(12), border_width=1, border_color=c.CARD)
         card.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=(12, 0))
         card.grid_columnconfigure(0, weight=1)
         card.grid_rowconfigure(2, weight=1)
@@ -74,7 +74,7 @@ class KeysView(ctk.CTkFrame):
 
     def _card(self, column, title, about, name, extra=None):
         c = self.c
-        card = ctk.CTkFrame(self, fg_color=c.PANEL, corner_radius=12, border_width=1, border_color=c.CARD)
+        card = ctk.CTkFrame(self, fg_color=c.PANEL, corner_radius=c.R(12), border_width=1, border_color=c.CARD)
         card.grid(row=0, column=column, sticky="nsew", padx=(6, 0) if column else (0, 6))
         card.grid_columnconfigure(1, weight=1)
         ctk.CTkLabel(card, text=title, text_color=c.TEXT, font=ctk.CTkFont(self.bold, 15)).grid(
@@ -82,7 +82,7 @@ class KeysView(ctk.CTkFrame):
         ctk.CTkLabel(card, text=about, text_color=c.MUTED, font=ctk.CTkFont(self.font, 13), justify="left", anchor="nw",
                      wraplength=330, height=40).grid(row=1, column=0, columnspan=2, sticky="w", padx=16, pady=(2, 8))
         key = self.app._key_button(card, name)
-        key.configure(width=200, height=34, corner_radius=8, font=ctk.CTkFont(self.font, 13))
+        key.configure(width=200, height=34, corner_radius=c.R(8), font=ctk.CTkFont(self.font, 13))
         key.grid(row=2, column=0, sticky="w", padx=(16, 8), pady=(0, 14))
         if extra:
             self.app._button(card, extra[0], extra[1], width=90, height=34, font=ctk.CTkFont(self.font, 13)).grid(
@@ -102,7 +102,7 @@ class KeysView(ctk.CTkFrame):
         if self.list:
             self.list.destroy()
         self.canvas.delete("all")
-        self.list = ctk.CTkFrame(self.canvas, fg_color=c.PANEL, corner_radius=0)
+        self.list = ctk.CTkFrame(self.canvas, fg_color=c.PANEL, corner_radius=c.R(0))
         self.list.grid_columnconfigure((0, 1), weight=1, uniform="i")
         for i, (name, combo) in enumerate(self.ideas):
             row = ctk.CTkFrame(self.list, fg_color="transparent")
@@ -111,7 +111,7 @@ class KeysView(ctk.CTkFrame):
             title = app._title(name)
             ctk.CTkLabel(row, text=title if len(title) <= 26 else title[:25] + "…", anchor="w", text_color=c.TEXT,
                          font=ctk.CTkFont(self.font, 14)).grid(row=0, column=0, sticky="w")
-            ctk.CTkButton(row, text=app.key_label(combo), width=150, height=30, corner_radius=8, fg_color=c.CARD,
+            ctk.CTkButton(row, text=app.key_label(combo), width=150, height=30, corner_radius=c.R(8), fg_color=c.CARD,
                           hover_color=c.HOVER, text_color=c.ACCENT, font=ctk.CTkFont(self.font, 13),
                           command=lambda n=name, k=combo: app._use_keys([(n, k)])).grid(row=0, column=1, padx=(8, 0))
         self.canvas.create_window(0, 0, window=self.list, anchor="nw", tags="lista", width=self.canvas.winfo_width())

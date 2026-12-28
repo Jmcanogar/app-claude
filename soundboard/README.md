@@ -14,13 +14,15 @@ Hace falta Windows 10 u 11 de 64 bits. La app viene sin sonidos: se añaden con 
 
 - Atajos de teclado y botones del ratón para cada sonido, y uno para pararlos todos.
 - Volumen por sonido, y volumen aparte para ti y para tus amigos.
-- Apartados para ordenar los sonidos.
+- Apartados para ordenar los sonidos, y favoritos que salen los primeros.
+- La onda de cada sonido, que se rellena mientras suena.
 - Menú rápido con Alt + Q para lanzar cualquier sonido sin abrir la app.
 - Recomienda un atajo libre para cada sonido.
-- Temas, colores a tu gusto y fotos de fondo.
+- Nueve temas con seis estéticas distintas, colores a tu gusto y fotos de fondo.
 - Recortar los sonidos sin tocar el archivo original.
 - Copia de todo en un archivo, para llevarlo a otro PC.
-- Avisa de las versiones nuevas y se actualiza con un clic. Para eso consulta esta página de GitHub al abrirse y cada 4 horas.
+- Avisa de las versiones nuevas y se actualiza con un clic. Para eso consulta esta página de GitHub al arrancar.
+- Botón que comprueba por qué no se oyen los sonidos, y aviso si Discord usa otro micro.
 - Filtro de ruido del micro.
 - Sigue funcionando en segundo plano, junto al reloj, y puede abrirse al encender el PC. Las dos cosas se eligen en la app.
 
@@ -32,11 +34,12 @@ Hace falta Windows 10 u 11 de 64 bits. La app viene sin sonidos: se añaden con 
 | `audio.py` | Mezcla del micro y los sonidos |
 | `salida.py` | Salida de sonido que no se cuela al compartir pantalla |
 | `bandeja.py`, `arranque.py` | Icono junto al reloj y abrirse con Windows |
-| `tablero.py` | Los sonidos, dibujados sobre el fondo |
+| `tablero.py`, `lateral.py` | Los sonidos con su onda, y la barra de la izquierda |
 | `personalizar.py`, `temas.py`, `fondo.py` | Temas, colores y fondos |
 | `rapido.py`, `atajos.py` | Menú rápido y atajos recomendados |
 | `copia.py` | Guardar y cargar una copia de todo |
 | `actualizar.py` | Buscar e instalar versiones nuevas |
+| `comprobar.py` | Averiguar por qué no se oyen los sonidos |
 | `vbcable.py` | Instalación guiada de VB-CABLE |
 | `instalador/` | Lo que crea y prueba el instalador |
 

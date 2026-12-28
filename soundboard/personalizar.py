@@ -19,7 +19,7 @@ class Customizer(ctk.CTkFrame):
             c.TEXT = temas.ink(c.PANEL)
             c.MUTED = temas.mix(c.TEXT, 0.65, c.PANEL)
             c.CARD, c.HOVER = temas.mix(c.TEXT, 0.12, c.PANEL), temas.mix(c.TEXT, 0.2, c.PANEL)
-        super().__init__(app, width=WIDTH, fg_color=c.PANEL, bg_color=c.PANEL, corner_radius=0, border_width=0)
+        super().__init__(app, width=WIDTH, fg_color=c.PANEL, bg_color=c.PANEL, corner_radius=self.c.R(0), border_width=0)
         self.app, self.font, self.bold = app, font, bold
         self.place(relx=1, rely=0, relheight=1, anchor="ne")
         tk.Frame(self, bg=c.HOVER, width=1).place(x=0, y=0, relheight=1)
@@ -30,7 +30,7 @@ class Customizer(ctk.CTkFrame):
         head.grid(row=0, column=0, sticky="ew", padx=(20, 14), pady=(14, 6))
         head.grid_columnconfigure(0, weight=1)
         ctk.CTkLabel(head, text="Personalizar", text_color=c.TEXT, font=ctk.CTkFont(bold, 20)).grid(row=0, column=0, sticky="w")
-        ctk.CTkButton(head, text="\ue711", width=34, height=34, corner_radius=8, fg_color=c.PANEL, hover_color=c.HOVER,
+        ctk.CTkButton(head, text="\ue711", width=34, height=34, corner_radius=self.c.R(8), fg_color=c.PANEL, hover_color=c.HOVER,
                       text_color=c.TEXT, font=ctk.CTkFont(icons, 12), command=app._close_custom).grid(row=0, column=1)
         self.canvas = tk.Canvas(self, bg=c.PANEL, highlightthickness=0, bd=0, yscrollincrement=1)
         self.canvas.grid(row=1, column=0, sticky="nsew", padx=(3, 0))
@@ -38,13 +38,14 @@ class Customizer(ctk.CTkFrame):
                                command=self.canvas.yview)
         bar.grid(row=1, column=1, sticky="ns")
         self.canvas.configure(yscrollcommand=bar.set)
-        self.body = ctk.CTkFrame(self.canvas, fg_color=c.PANEL, corner_radius=0)
+        self.body = ctk.CTkFrame(self.canvas, fg_color=c.PANEL, corner_radius=self.c.R(0))
         self.body.grid_columnconfigure(0, weight=1)
         inside = self.canvas.create_window(0, 0, window=self.body, anchor="nw")
         self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(inside, width=e.width))
         self.body.bind("<Configure>", lambda _e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         self.row = 0
         self._themes()
+        self._styles()
         self._colors()
         self._background()
         self.lift()
@@ -76,14 +77,14 @@ class Customizer(ctk.CTkFrame):
 
     def _button(self, parent, text, command, on=False):
         c = self.c
-        return ctk.CTkButton(parent, text=text, command=command, height=32, width=40, corner_radius=8, font=ctk.CTkFont(self.font, 13),
+        return ctk.CTkButton(parent, text=text, command=command, height=32, width=40, corner_radius=self.c.R(8), font=ctk.CTkFont(self.font, 13),
                              fg_color=c.ACCENT if on else c.CARD, hover_color=temas.mix(c.ACCENT, 0.8, c.PANEL) if on else c.HOVER,
                              text_color=temas.ink(c.ACCENT) if on else c.TEXT)
 
     # --- temas ---
     def _themes(self):
         app = self.app
-        ctk.CTkButton(self._group(1, 2), text="Poner una foto mía de fondo", command=app._choose_photo, height=38, corner_radius=8,
+        ctk.CTkButton(self._group(1, 2), text="Poner una foto mía de fondo", command=app._choose_photo, height=38, corner_radius=self.c.R(8),
                       fg_color=self.c.ACCENT, hover_color=temas.mix(self.c.ACCENT, 0.8, self.c.PANEL),
                       text_color=temas.ink(self.c.ACCENT), font=ctk.CTkFont(self.bold, 14)).grid(sticky="ew", padx=3)
         self._title("Temas")
@@ -102,22 +103,34 @@ class Customizer(ctk.CTkFrame):
         c, chosen = self.c, name == self.app.cfg["theme"]
         scale = self._get_widget_scaling()
         px = lambda n: round(n * scale)
-        frame = ctk.CTkFrame(parent, fg_color=c.PANEL, corner_radius=10, border_width=2, border_color=c.ACCENT if chosen else c.CARD)
+        style = temas.STYLES[theme.get("style", temas.STYLE)]
+        bend = style["round"]
+        frame = ctk.CTkFrame(parent, fg_color=c.PANEL, corner_radius=self.c.R(10), border_width=2, border_color=c.ACCENT if chosen else c.CARD)
         frame.grid_columnconfigure(0, weight=1)
         mini = tk.Canvas(frame, width=px(80), height=px(42), bg=theme["bg"], highlightthickness=0, cursor="hand2")
         mini.grid(row=0, column=0, padx=5, pady=(5, 0))
-        mini.keep = [fondo.rounded(px(70), px(32), px(5), theme["panel"]), fondo.rounded(px(58), px(8), px(3), theme["accent"])]
+        mini.keep = [fondo.rounded(px(70), px(32), px(5 * bend), theme["panel"]), fondo.rounded(px(58), px(8), px(3 * min(bend, 1.3)), theme["accent"])]
         mini.create_image(px(5), px(5), anchor="nw", image=mini.keep[0])
         mini.create_image(px(11), px(23), anchor="nw", image=mini.keep[1])
         for i, color in enumerate(theme["pads"][:3]):
-            mini.keep.append(fondo.rounded(px(17), px(9), px(3), color))
+            mini.keep.append(fondo.rounded(px(17), px(9), px(3 * min(bend, 1.4)), color))
             mini.create_image(px(11 + i * 20.5), px(10), anchor="nw", image=mini.keep[-1])
         label = ctk.CTkLabel(frame, text=name if len(name) <= 12 else name[:11] + "…", height=20, cursor="hand2",
-                             text_color=c.TEXT if chosen else c.MUTED, font=ctk.CTkFont(self.font, 12))
+                             text_color=c.TEXT if chosen else c.MUTED, font=ctk.CTkFont(style["font"], 12))
         label.grid(row=1, column=0, pady=(1, 4), padx=4)
         for widget in (frame, mini, label):
             widget.bind("<Button-1>", lambda _event: self.app.after_idle(self.app._pick_theme, name))
         return frame
+
+    def _styles(self):
+        """La forma de todo: esquinas, letra, bordes y ondas."""
+        self._title("Estética")
+        box = self._group(3)
+        for i, (key, style) in enumerate(temas.STYLES.items()):
+            on = key == self.app.theme.get("style", temas.STYLE)
+            button = self._button(box, style["name"], lambda k=key: self.app._edit_theme(style=k), on)
+            button.configure(font=ctk.CTkFont(style["bold"], 13), corner_radius=min(16, round(8 * style["round"])))
+            button.grid(row=i // 3, column=i % 3, sticky="ew", padx=3, pady=3)
 
     # --- colores ---
     def _swatch(self, parent, color, title, apply, width=30):
@@ -125,7 +138,7 @@ class Customizer(ctk.CTkFrame):
             found = colorchooser.askcolor(color, parent=self.app, title=title)[1]
             if found:
                 apply(found)
-        return ctk.CTkButton(parent, text="", width=width, height=30, corner_radius=8, fg_color=color, hover_color=color,
+        return ctk.CTkButton(parent, text="", width=width, height=30, corner_radius=self.c.R(8), fg_color=color, hover_color=color,
                              border_width=1, border_color=temas.mix(self.c.TEXT, 0.35, self.c.PANEL), command=choose)
 
     def _colors(self):

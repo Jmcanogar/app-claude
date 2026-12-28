@@ -29,6 +29,7 @@ FADE = 1920                # 40 ms
 LIMIT = 0.9                # tope de los sonidos juntos
 CLEAN = 2.0                # hasta este volumen un sonido no se satura; tus cascos no pasan de aquí
 VIRTUAL = ("cable", "voicemeeter", "vb-audio")
+EARS = ("auricular", "cascos", "headphone", "headset", "earphone", "altavoces", "speaker")
 
 
 def load_sound(path, trim=None):
@@ -123,7 +124,8 @@ def list_devices():
                 default_phones = name
     return {"mics": mics, "phones": phones, "cables": cables,
             "default_mic": default_mic or next(iter(mics), None),
-            "default_phones": default_phones or next(iter(phones), None),
+            "default_phones": default_phones or min(
+                phones, key=lambda n: not any(w in n.lower() for w in EARS), default=None),  # mejor unos cascos que un monitor
             # según el idioma se llama "CABLE Input" o "Altavoces"; la de 16 canales no es la normal
             "default_cable": min(cables, key=lambda n: ("16" in n, "vb-audio" not in n.lower()),
                                  default=None)}
@@ -274,6 +276,7 @@ class Engine:
         self.to_discord = Player(self.volumes)
         self.to_phones = Player(self.volumes, CLEAN)
         self.streams = []
+        self.probe = np.zeros(0, dtype=np.float32)  # pitido que no se oye, para comprobar que llega
         self.beats = {}  # última señal de vida de cada dispositivo abierto
         self.discord_ok = False
         self.phones_ok = False
@@ -328,6 +331,9 @@ class Engine:
         mix = self.to_discord.mix(frames, self.friends_gain)
         if self.mic_on:
             mix = mix + mic * self.mic_gain
+        if len(self.probe):
+            piece, self.probe = self.probe[:frames], self.probe[frames:]
+            mix[:len(piece)] += piece
         outdata[:] = np.clip(mix, -1, 1)[:, None]
 
     def _phones_cb(self, outdata, frames, time, status):

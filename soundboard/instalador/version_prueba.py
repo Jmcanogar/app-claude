@@ -58,8 +58,25 @@ sub(b/"prueba/src/app.py", [('"SoundboardMemesDiscord"', '"SoundboardMemesPrueba
             app._apply_keys()
             app._open_view("sonidos")
         intenta(menu_rapido)
+        def favoritos():
+            ultimo = app._ordered()[-1]
+            app._favorite(ultimo)
+            assert app._ordered()[0] == ultimo and next(iter(app.board.cards)) == ultimo, "favoritos"
+            assert ultimo in app.waves, "la onda"
+            app._favorite(ultimo)
+            assert not app.cfg["favorites"], "quitar favorito"
+        intenta(favoritos)
+        intenta(comprobar.discord_mics)
+        def comprobacion():
+            cascos = app.menus["phones"].get()
+            pasos = comprobar.report(app.engine, app._guide_state(), cascos, app.devices["phones"].get(cascos), 1)
+            assert pasos[0][3] == "instalar", "comprobar"
+            app._check_card(pasos, "")
+            app._close_guide()
+        intenta(comprobacion)
         intenta(app._toggle_custom)
         for tema in temas.PRESETS: intenta(lambda: app._pick_theme(tema))
+        for estilo in temas.STYLES: intenta(lambda: app._edit_theme(style=estilo))
         intenta(lambda: app._edit_theme(background="foto", photo=None))
         def con_foto():
             PHOTOS.mkdir(exist_ok=True)

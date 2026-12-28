@@ -8,6 +8,7 @@ from pathlib import Path
 
 BASE = "https://github.com/Jmcanogar/app-claude/releases/download/soundboard/"
 INSTALLER = "Instalar-Soundboard.exe"
+WEB = "https://jmcanogar.github.io/app-claude/soundboard/"
 HERE = Path(__file__).resolve().parent
 
 
