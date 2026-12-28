@@ -13,23 +13,19 @@ body { background: var(--bg); color: var(--text); font: 17px/1.6 "Segoe UI Varia
 .wrap { width: min(1120px, 100% - 40px); margin-inline: auto; }
 h1, h2 { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-weight: 700; letter-spacing: -.025em; line-height: 1.08; text-wrap: balance; }
 h1 { font-size: clamp(2.7rem, 7vw, 5rem); }
-.intro { padding: 88px 0 56px; }
+.intro { padding: 72px 0 44px; }
 .intro p { color: var(--muted); font-size: 1.15rem; margin-top: 16px; max-width: 34em; }
 
-.list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px; padding-bottom: 104px; }
-.project { position: relative; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; transition: border-color .15s; }
+.list { display: grid; gap: 28px; padding-bottom: 104px; }
+.project { position: relative; display: grid; grid-template-columns: 1.15fr 1fr; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; transition: border-color .15s; }
 .project:hover { border-color: color-mix(in srgb, var(--c) 60%, var(--line)); }
-.project:first-child { grid-column: 1 / -1; display: grid; grid-template-columns: 1.15fr 1fr; }
-.art { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 8px; min-height: 220px; background: var(--dark); }
-.project:first-child .art { min-height: 400px; }
+.art { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 8px; min-height: 330px; background: var(--dark); }
 .art i { border-radius: 10px; background: color-mix(in srgb, var(--t) var(--a), var(--panel)); transition: background .25s; }
 .project:hover .art i { background: color-mix(in srgb, var(--t) calc(var(--a) + 14%), var(--panel)); }
 .logo { position: absolute; inset: 0; margin: auto; width: 128px; height: 128px; display: grid; place-items: center; border-radius: 30px; background: var(--dark); font-size: 3.4rem; font-weight: 700; color: var(--c); }
 .logo img { width: 88px; height: 88px; }
-.info { display: flex; flex-direction: column; justify-content: center; padding: 32px; flex: 1; }
-.project:first-child .info { padding: 48px; }
-h2 { font-size: 1.7rem; }
-.project:first-child h2 { font-size: clamp(2rem, 3.6vw, 2.8rem); }
+.info { display: flex; flex-direction: column; justify-content: center; padding: 48px; }
+h2 { font-size: clamp(1.75rem, 3.2vw, 2.4rem); }
 h2 a { color: inherit; text-decoration: none; }
 h2 a::after { content: ""; position: absolute; inset: 0; border-radius: 22px; }
 h2 a:focus-visible { outline: none; }
@@ -45,9 +41,9 @@ h2 a:focus-visible::after { outline: 3px solid var(--cyan); outline-offset: -3px
 @media (max-width: 800px) {
   .intro { padding: 56px 0 36px; }
   .list { padding-bottom: 64px; }
-  .list, .project:first-child { grid-template-columns: 1fr; }
-  .project:first-child .art { min-height: 230px; }
-  .info, .project:first-child .info { padding: 26px; }
+  .project { grid-template-columns: 1fr; }
+  .art { min-height: 230px; }
+  .info { padding: 26px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
