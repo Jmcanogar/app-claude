@@ -1,8 +1,11 @@
 """Pestaña de atajos: el del menú rápido, el de parar y recomendaciones para los sonidos que no tienen."""
 import ctypes
 import tkinter as tk
+import tkinter.font as tkfont
 
 import customtkinter as ctk
+
+import fondo
 
 ALT, CTRL, SHIFT = 1, 2, 4
 # Ctrl + Alt no: en los teclados en español es Alt Gr, y hace falta para escribir @ o #.
@@ -68,8 +71,11 @@ class KeysView(ctk.CTkFrame):
                                command=self.canvas.yview)
         bar.grid(row=2, column=2, sticky="ns", pady=(0, 10), padx=(0, 3))
         self.canvas.configure(yscrollcommand=bar.set)
-        self.list = None
-        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure("lista", width=e.width))
+        # la lista va dibujada: con un botón de verdad por sonido, abrir esta pestaña tardaba más de un segundo
+        self.zoom = app._get_window_scaling()
+        self.faces = [tkfont.Font(self, family=font, size=-round(size * self.zoom)) for size in (14, 13)]
+        self.shapes = []
+        self.canvas.bind("<Configure>", lambda _event: self._paint_list())
         self.ideas = []
 
     def _card(self, column, title, about, name, extra=None):
@@ -99,25 +105,38 @@ class KeysView(ctk.CTkFrame):
                              "Cuando añadas sonidos, aquí te saldrá un atajo para cada uno." if not without else
                              "Están libres. Pulsa uno para ponérselo a su sonido, o ponlos todos de golpe.")
         self.all.grid() if self.ideas else self.all.grid_remove()
-        if self.list:
-            self.list.destroy()
-        self.canvas.delete("all")
-        self.list = ctk.CTkFrame(self.canvas, fg_color=c.PANEL, corner_radius=c.R(0))
-        self.list.grid_columnconfigure((0, 1), weight=1, uniform="i")
-        for i, (name, combo) in enumerate(self.ideas):
-            row = ctk.CTkFrame(self.list, fg_color="transparent")
-            row.grid(row=i // 2, column=i % 2, sticky="ew", padx=6, pady=3)
-            row.grid_columnconfigure(0, weight=1)
-            title = app._title(name)
-            ctk.CTkLabel(row, text=title if len(title) <= 26 else title[:25] + "…", anchor="w", text_color=c.TEXT,
-                         font=ctk.CTkFont(self.font, 14)).grid(row=0, column=0, sticky="w")
-            ctk.CTkButton(row, text=app.key_label(combo), width=150, height=30, corner_radius=c.R(8), fg_color=c.CARD,
-                          hover_color=c.HOVER, text_color=c.ACCENT, font=ctk.CTkFont(self.font, 13),
-                          command=lambda n=name, k=combo: app._use_keys([(n, k)])).grid(row=0, column=1, padx=(8, 0))
-        self.canvas.create_window(0, 0, window=self.list, anchor="nw", tags="lista", width=self.canvas.winfo_width())
-        self.list.update_idletasks()
-        self.canvas.configure(scrollregion=(0, 0, 1, self.list.winfo_reqheight()))
+        self._paint_list()
         self.canvas.yview_moveto(0)
+
+    def _paint_list(self):
+        """Dos columnas: el nombre de cada sonido y, a su derecha, el botón con su atajo."""
+        canvas, c = self.canvas, self.c
+        px = lambda size: round(size * self.zoom)
+        canvas.delete("all")
+        canvas.configure(cursor="")
+        cell, w, h, row = canvas.winfo_width() // 2, px(150), px(30), px(36)
+        if cell < w:
+            return
+        self.shapes = [fondo.rounded(w, h, px(c.R(8)), color, None, 1) for color in (c.CARD, c.HOVER)]
+        for i, (name, combo) in enumerate(self.ideas):
+            x, y, tag = i % 2 * cell, i // 2 * row + px(3), f"idea{i}"
+            title, room = self.app._title(name), cell - w - px(26)
+            if self.faces[0].measure(title) > room:
+                while len(title) > 1 and self.faces[0].measure(title + "…") > room:
+                    title = title[:-1]
+                title = title.rstrip() + "…"
+            canvas.create_text(x + px(6), y + h / 2, anchor="w", text=title, fill=c.TEXT, font=self.faces[0])
+            left = x + cell - w - px(6)
+            shape = canvas.create_image(left, y, anchor="nw", image=self.shapes[0], tags=tag)
+            canvas.create_text(left + w / 2, y + h / 2, text=self.app.key_label(combo), fill=c.ACCENT, font=self.faces[1], tags=tag)
+
+            def light(on, shape=shape):
+                canvas.itemconfigure(shape, image=self.shapes[on])
+                canvas.configure(cursor="hand2" if on else "")
+            canvas.tag_bind(tag, "<Enter>", lambda _event, light=light: light(True))
+            canvas.tag_bind(tag, "<Leave>", lambda _event, light=light: light(False))
+            canvas.tag_bind(tag, "<ButtonRelease-1>", lambda _event, idea=(name, combo): self.app._use_keys([idea]))
+        canvas.configure(scrollregion=(0, 0, 1, max(1, -(-len(self.ideas) // 2) * row)))
 
     def _use_all(self):
         self.app._use_keys(self.ideas)

@@ -2,7 +2,7 @@
 param([string]$Origen = (Split-Path $PSScriptRoot))
 $ErrorActionPreference = 'Stop'; $inicio = Get-Date
 $aqui = $PSScriptRoot; $app = Split-Path $aqui; $t = "$aqui\trabajo"; $py = "$aqui\herramientas\python\Scripts\python.exe"
-$archivos = 'app.py','audio.py','salida.py','bandeja.py','vbcable.py','copia.py','actualizar.py','temas.py','fondo.py','tablero.py','personalizar.py','arranque.py','comprobar.py','lateral.py','atajos.py','rapido.py','TUTORIAL.html','icono.ico','icono.png','rnnoise.dll','rnnoise-LICENSE.txt'
+$archivos = 'app.py','audio.py','salida.py','bandeja.py','vbcable.py','copia.py','cortina.py','actualizar.py','temas.py','fondo.py','tablero.py','personalizar.py','arranque.py','comprobar.py','lateral.py','atajos.py','rapido.py','TUTORIAL.html','icono.ico','icono.png','rnnoise.dll','rnnoise-LICENSE.txt'
 $numero = 1; if (Test-Path "$aqui\version.txt") { $numero = [int](Get-Content "$aqui\version.txt") + 1 }
 $version = "1.$numero.0"; Write-Output "Creando la versión $version..."
 # módulos de Python que la app no usa; quitarlos baja mucho el tamaño

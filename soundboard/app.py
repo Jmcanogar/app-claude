@@ -29,6 +29,7 @@ import audio
 import bandeja
 import comprobar
 import copia
+import cortina
 import fondo
 import lateral
 import personalizar
@@ -332,6 +333,8 @@ class App(ctk.CTk):
         self.version = None  # versión nueva que se puede instalar
         self.section = None  # apartado que se está viendo; None es «General»
         self.drag = self.hover_timer = None
+        self.curtain = cortina.Curtain(self)
+        self.rescale = None
         self.discord_mic = None  # el micro que usa Discord, si no es el cable
         self.discord_wait = 0
         self.checking = False  # mientras se comprueba el sonido no se puede volver a conectar
@@ -654,6 +657,7 @@ class App(ctk.CTk):
 
     def _open_view(self, view):
         """Cambia lo que se ve: los sonidos, los atajos o la configuración."""
+        self.curtain.drop()
         self._close_volume()
         self._close_menu()
         if self.capturing:
@@ -933,6 +937,21 @@ class App(ctk.CTk):
         for card in self.board.cards.values():
             self.board.arrange(card)
 
+    def _set_scaling(self, widgets, window):
+        """La ventana ha pasado a un monitor con otra escala: lo que se dibuja a mano hay que rehacerlo a su medida."""
+        if self.state() == "zoomed":  # ya la ajusta Windows: cambiarle el tamaño la descolocaría
+            ctk.windows.widgets.scaling.CTkScalingBaseClass._set_scaling(self, widgets, window)
+            self.after(1000, self._set_scaled_min_max)
+        else:
+            super()._set_scaling(widgets, window)
+        if self.rescale:
+            self.after_cancel(self.rescale)
+        self.rescale = self.after(200, self._rescaled)
+
+    def _rescaled(self):
+        self.rescale = None
+        self._restyle()
+
     def _resized(self, event):
         # Windows avisa también al mover o activar la ventana: solo importa el cambio de tamaño
         if event.widget is self and (event.width, event.height) != self.last_size:
@@ -1068,6 +1087,7 @@ class App(ctk.CTk):
         self.side.add(self.side.list, ICONS["add"], "Nuevo apartado", self._new_section)
 
     def _open_section(self, section):
+        self.curtain.drop()
         if self.capturing:
             self._end_capture()
             self._apply_keys()
@@ -1797,16 +1817,13 @@ class App(ctk.CTk):
     def _restyle(self):
         """Vuelve a crear la ventana con los colores nuevos. El sonido, el micro y las teclas no se enteran."""
         top = self.custom.top() if self.custom else None
-        hidden = self.state() == "withdrawn"
         self._end_capture()
         self._close_volume()
         self._close_trim()
         self._close_guide()
         self._close_toast()
         self.drag = self.custom = self.quick = None
-        user32, hwnd = ctypes.windll.user32, wintypes.HWND(self.winfo_id())
-        if not hidden:
-            user32.SendMessageW(hwnd, 11, 0, 0)  # que Windows no enseñe la ventana a medio hacer
+        self.curtain.drop()
         try:
             self.leds, self.photo, self.photo_key = [], None, None
             if self.place_timer:  # iba a repartir el fondo entre piezas que ya no van a estar
@@ -1829,9 +1846,7 @@ class App(ctk.CTk):
                 self.custom = personalizar.Customizer(self, FONT, FONT_BOLD, FONT_ICON, top)
             self._place_photo()
         finally:
-            if not hidden:
-                user32.SendMessageW(hwnd, 11, 1, 0)
-                user32.RedrawWindow(hwnd, None, None, 0x0001 | 0x0004 | 0x0080 | 0x0100)
+            self.curtain.drop()  # y aún falta que se dibuje
         self._paint_title_bar()
         self._apply_keys()
 
@@ -1981,7 +1996,11 @@ class App(ctk.CTk):
 
     def _place_photo(self):
         """Reparte el fondo entre los huecos de la ventana: cada pieza enseña el trozo que tiene detrás."""
-        self.place_timer = None
+        if self.place_timer:  # si se ha llamado sin esperar, el que estaba pendiente ya no hace falta
+            self.after_cancel(self.place_timer)
+            self.place_timer = None
+        if not self.back.winfo_exists():  # justo se está rehaciendo la ventana: al acabar se vuelve a llamar
+            return
         left, top = self.winfo_rootx(), self.winfo_rooty()
         paint_widget(self.back, self.photo, 0, 0, True)
         above = (self.guide, self.trim, self.custom, self.toast, self.volume_pop, self.menu_pop)

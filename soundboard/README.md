@@ -40,6 +40,7 @@ Hace falta Windows 10 u 11 de 64 bits. La app viene sin sonidos: se añaden con 
 | `copia.py` | Guardar y cargar una copia de todo |
 | `actualizar.py` | Buscar e instalar versiones nuevas |
 | `comprobar.py` | Averiguar por qué no se oyen los sonidos |
+| `cortina.py` | Que la ventana no se vea a medio dibujar al cambiar |
 | `vbcable.py` | Instalación guiada de VB-CABLE |
 | `instalador/` | Lo que crea y prueba el instalador |
 
