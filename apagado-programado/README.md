@@ -4,8 +4,8 @@ App de Windows para que el PC se apague, se reinicie o se suspenda solo a la hor
 
 ## Usar
 
-1. Entra en [Releases](https://github.com/Jmcanogar/app-claude/releases/tag/apagado-programado) y descarga `Apagado-programado.exe`.
-2. Ábrelo; no hay que instalar nada. Si sale "Windows protegió su PC", pulsa **Más información > Ejecutar de todas formas**.
+1. Entra en [Releases](https://github.com/Jmcanogar/app-claude/releases/tag/apagado-programado) y descarga `Instalar-Apagado-programado.exe`.
+2. Ábrelo y sigue los pasos. Si sale "Windows protegió su PC", pulsa **Más información > Ejecutar de todas formas**.
 3. Pulsa en el reloj la hora y los minutos, y dale a **Programar**.
 
 ## Qué hace

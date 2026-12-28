@@ -20,7 +20,7 @@ const PROYECTOS = [
     carpeta: "apagado-programado/index.html",
     logo: "apagado-programado/logo.png",
     colores: ["#60a5fa", "#38bdf8", "#818cf8"],
-    descarga: "https://github.com/Jmcanogar/app-claude/releases/download/apagado-programado/Apagado-programado.exe"
+    descarga: "https://github.com/Jmcanogar/app-claude/releases/download/apagado-programado/Instalar-Apagado-programado.exe"
   },
   {
     nombre: "Optimizador de PC",
@@ -29,6 +29,24 @@ const PROYECTOS = [
     carpeta: "optimizador-pc/index.html",
     logo: "optimizador-pc/logo.png",
     colores: ["#4fd1b0", "#34d399", "#2dd4bf"],
-    descarga: "https://github.com/Jmcanogar/app-claude/releases/download/optimizador-pc/Optimizador-de-PC.exe"
+    descarga: "https://github.com/Jmcanogar/app-claude/releases/download/optimizador-pc/Instalar-Optimizador-de-PC.exe"
+  },
+  {
+    nombre: "Conversor de archivos",
+    frase: "Convierte fotos, vídeos, audio y PDF, y saca el MP3 de un enlace.",
+    detalles: ["Windows", "Gratis", "2026"],
+    carpeta: "conversor-archivos/index.html",
+    logo: "conversor-archivos/logo.png",
+    colores: ["#7cb8ff", "#60a5fa", "#38bdf8"],
+    descarga: "https://github.com/Jmcanogar/app-claude/releases/download/conversor-archivos/Instalar-Conversor-de-archivos.exe"
+  },
+  {
+    nombre: "Organizador de descargas",
+    frase: "Ordena la carpeta Descargas por tipos y encuentra lo repetido.",
+    detalles: ["Windows", "Gratis", "2026"],
+    carpeta: "organizador-descargas/index.html",
+    logo: "organizador-descargas/logo.png",
+    colores: ["#ff9f6e", "#fb923c", "#fbbf24"],
+    descarga: "https://github.com/Jmcanogar/app-claude/releases/download/organizador-descargas/Instalar-Organizador-de-descargas.exe"
   }
 ];

@@ -4,8 +4,8 @@ App de Windows para optimizar el PC eligiendo qué cambiar. Cada opción explica
 
 ## Usar
 
-1. Entra en [Releases](https://github.com/Jmcanogar/app-claude/releases/tag/optimizador-pc) y descarga `Optimizador-de-PC.exe`.
-2. Ábrelo; no hay que instalar nada. Si sale "Windows protegió su PC", pulsa **Más información > Ejecutar de todas formas**. Pide permiso de administrador para poder cambiar Windows.
+1. Entra en [Releases](https://github.com/Jmcanogar/app-claude/releases/tag/optimizador-pc) y descarga `Instalar-Optimizador-de-PC.exe`.
+2. Ábrelo y sigue los pasos. Si sale "Windows protegió su PC", pulsa **Más información > Ejecutar de todas formas**. Pide permiso de administrador para poder cambiar Windows.
 3. Marca opciones, pulsa **Revisar y aplicar** y confirma.
 
 ## Ten en cuenta
