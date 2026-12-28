@@ -62,7 +62,13 @@ Name: "{autodesktop}\{#Nombre}"; Filename: "{app}\Soundboard.exe"; AppUserModelI
 [Run]
 Filename: "{app}\TUTORIAL.html"; Description: "Ver el tutorial completo"; Flags: postinstall shellexec nowait skipifsilent unchecked
 Filename: "{app}\Soundboard.exe"; Description: "{cm:LaunchProgram,{#Nombre}}"; Flags: postinstall nowait skipifsilent
+; cuando la app se actualiza sola, el instalador va sin preguntas y la vuelve a abrir
+Filename: "{app}\Soundboard.exe"; Parameters: "--actualizada"; Flags: nowait; Check: Reabrir
 [Code]
+function Reabrir: Boolean;
+begin
+  Result := ExpandConstant('{param:REABRIR|0}') = '1';
+end;
 // La app sigue abierta junto al reloj: se le pide que se cierre para poder cambiar sus archivos
 procedure CerrarApp;
 var

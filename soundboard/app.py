@@ -1,5 +1,6 @@
 """Soundboard: mete memes por el micro para que se oigan en Discord."""
 import ctypes
+import filecmp
 import gc
 import json
 import math
@@ -13,14 +14,17 @@ import unicodedata
 import webbrowser
 from ctypes import wintypes
 from pathlib import Path
-from time import monotonic, time
+from time import monotonic, strftime, time
 from tkinter import filedialog, messagebox
+from types import SimpleNamespace
 
 import customtkinter as ctk
 import sounddevice as sd
 
+import actualizar
 import audio
 import bandeja
+import copia
 import vbcable
 
 HERE = Path(__file__).resolve().parent
@@ -30,14 +34,16 @@ SOUNDS = DATA / "sonidos"
 CONFIG = DATA / "config.json"
 SOUNDS_URL = "https://www.myinstants.com/es/index/es/"
 STOP = "__parar__"
+PREVIEW = "__recorte__"  # lo que suena al probar un recorte
 HIDDEN = "--oculta"  # arrancar en segundo plano, para el inicio de Windows
+UPDATED = "--actualizada"  # la abre el instalador al terminar de actualizarla
 
 BG, PANEL, CARD, HOVER = "#0c0e15", "#141722", "#1e2231", "#2a3044"
 ACCENT, RED, GREEN, YELLOW, MUTED = "#22d3ee", "#fb5570", "#34d399", "#fbbf24", "#8b93ab"
 TEXT, DARK = "#eceef6", "#0a0c12"
 PADS = ("#38bdf8", "#f472b6", "#34d399", "#fbbf24", "#a78bfa", "#fb923c")
 FONT, FONT_BOLD, FONT_ICON = "Segoe UI", "Segoe UI Semibold", "Segoe MDL2 Assets"
-ICONS = {"mic": "\ue720", "cable": "\ue8bd", "phones": "\ue7f6", "folder": "\ued25", "reload": "\ue72c", "settings": "\ue713", "help": "\ue897"}
+ICONS = {"mic": "\ue720", "cable": "\ue8bd", "phones": "\ue7f6", "folder": "\ued25", "reload": "\ue72c", "settings": "\ue713", "copy": "\ue74e", "help": "\ue897"}
 SEGMENTS = 40
 
 MOD_ALT, MOD_CTRL, MOD_SHIFT, MOD_NOREPEAT = 1, 2, 4, 0x4000
@@ -278,7 +284,7 @@ class App(ctk.CTk):
                     "mic_gain": 1.0, "friends_gain": 0.3, "phones_gain": 0.4, "gate": -42.0,
                     "voice_only": True, "volumes": {}, "tray_told": False,
                     "sections": [], "section_of": {}, "order": [], "size": None, "panel": True,
-                    "guide": None, "windows_audio": None}
+                    "guide": None, "windows_audio": None, "trims": {}}
         try:
             self.cfg.update(json.loads(CONFIG.read_text(encoding="utf-8")))
         except (OSError, ValueError):
@@ -299,7 +305,8 @@ class App(ctk.CTk):
         self.downloads = None    # carpeta que se vigila tras pulsar «Descargar sonidos»
         self.downloads_from = self.downloads_until = 0
         self.downloads_seen, self.offered, self.toast = {}, [], None
-        self.guide = None
+        self.guide = self.trim = None
+        self.version = None  # versión nueva que se puede instalar
         self.section = None  # apartado que se está viendo; None es «General»
         self.drag = None
         self.cache = {}
@@ -337,6 +344,9 @@ class App(ctk.CTk):
         else:
             self.after(200, self._first_guide)
         self.after(3000, self._clean_memory, True)
+        if UPDATED in sys.argv:
+            self.say(f"Actualizada a la versión 1.{actualizar.current()}", GREEN)
+        self.after(8000, self._look_for_update)
         self._tick()
         # Windows 11: la barra del título, del color de la app
         hwnd = wintypes.HWND(int(self.wm_frame(), 16))
@@ -401,7 +411,7 @@ class App(ctk.CTk):
 
     def _build(self):
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(5, weight=1)
+        self.grid_rowconfigure(6, weight=1)
         small = ctk.CTkFont(FONT, 13)
 
         head = ctk.CTkFrame(self, fg_color="transparent")
@@ -436,9 +446,22 @@ class App(ctk.CTk):
         self._button(self.banner, "Continuar", self._open_guide, YELLOW, width=110).grid(
             row=0, column=1, padx=14)
 
+        self.update_bar = ctk.CTkFrame(self, fg_color=blend(ACCENT, 0.16), border_color=blend(ACCENT, 0.5),
+                                       border_width=1, corner_radius=10)
+        self.update_bar.grid(row=2, column=0, sticky="ew", padx=20, pady=(14, 0))
+        self.update_bar.grid_columnconfigure(0, weight=1)
+        self.update_text = ctk.CTkLabel(self.update_bar, text="", anchor="w", text_color=ACCENT,
+                                        font=ctk.CTkFont(FONT, 14))
+        self.update_text.grid(row=0, column=0, sticky="w", padx=14, pady=10)
+        self.update_buttons = (self._button(self.update_bar, "Actualizar", self._update_app, ACCENT, width=110),
+                               self._button(self.update_bar, "Luego", self.update_bar.grid_remove, width=70))
+        for i, button in enumerate(self.update_buttons):
+            button.grid(row=0, column=i + 1, padx=(0, 14 if i else 8))
+        self.update_bar.grid_remove()
+
         # a la izquierda el micro; a la derecha, apilados, Discord y los cascos
         panel = ctk.CTkFrame(self, fg_color="transparent")
-        panel.grid(row=2, column=0, sticky="ew", padx=20, pady=(14, 0))
+        panel.grid(row=3, column=0, sticky="ew", padx=20, pady=(14, 0))
         panel.grid_columnconfigure((0, 1), weight=1, uniform="p")
         panel.grid_rowconfigure(1, weight=1)
         self.menus = {}
@@ -502,14 +525,16 @@ class App(ctk.CTk):
         self._show_panel()
 
         bar = ctk.CTkFrame(self, fg_color="transparent")
-        bar.grid(row=3, column=0, sticky="ew", padx=20, pady=14)
-        bar.grid_columnconfigure(5, weight=1)
+        bar.grid(row=4, column=0, sticky="ew", padx=20, pady=14)
+        bar.grid_columnconfigure(4, weight=1)
         self._button(bar, "Parar todo", self.engine.stop_all, width=104, fg_color=blend(RED, 0.2),
                      hover_color=blend(RED, 0.32), text_color=RED).grid(row=0, column=0)
         self.stop_key = self._key_button(bar, STOP)
         self.stop_key.configure(width=170, height=36, corner_radius=8)
         self.stop_key.grid(row=0, column=1, padx=(8, 18))
         for column, text, command, color, width, tip in (
+                (5, ICONS["copy"], self._copy_menu, None, 36,
+                 "Guardar o cargar una copia de todos tus sonidos, con sus teclas y apartados."),
                 (6, ICONS["folder"], lambda: os.startfile(SOUNDS), None, 36, "Abrir la carpeta donde se guardan tus sonidos."),
                 (7, ICONS["reload"], self.refresh_devices, None, 36,
                  "Volver a conectar el micro y los cascos. Úsalo si algo no se oye."),
@@ -519,23 +544,25 @@ class App(ctk.CTk):
             button = self._button(bar, text, command, color, width=width)
             if text in ICONS.values():
                 button.configure(font=ctk.CTkFont(FONT_ICON, 15))
-            button.grid(row=0, column=column, padx=(8 if column > 6 else 0, 0))
+            button.grid(row=0, column=column, padx=(8 if column > 5 else 0, 0))
             Tip(button, tip)
+            if column == 5:
+                self.copy_button = button
 
         self.tab_bar = ctk.CTkFrame(self, fg_color="transparent", height=34)
-        self.tab_bar.grid(row=4, column=0, sticky="ew", padx=20, pady=(0, 12))
+        self.tab_bar.grid(row=5, column=0, sticky="ew", padx=20, pady=(0, 12))
         self.tab_bar.bind("<Configure>", lambda _event: self._layout_tabs())
         self.tabs, self.tab_items = {}, []
         self.board = ctk.CTkScrollableFrame(self, fg_color="transparent", scrollbar_button_color=CARD,
                                             scrollbar_button_hover_color=HOVER)
-        self.board.grid(row=5, column=0, sticky="nsew", padx=(8, 4))
+        self.board.grid(row=6, column=0, sticky="nsew", padx=(8, 4))
         self.board.bind("<Configure>", self._relayout, add="+")
         self.cards, self.pads, self.lit, self.bars, self.times = [], {}, set(), {}, {}
         self.empty = ctk.CTkLabel(self.board, text_color=MUTED, font=ctk.CTkFont(FONT, 16), text=(
             "Aún no hay sonidos. Pulsa «Añadir sonidos» y elige tus mp3."))
 
         self.status = ctk.CTkLabel(self, text="", text_color=MUTED, anchor="w", font=small)
-        self.status.grid(row=6, column=0, sticky="ew", padx=22, pady=(4, 10))
+        self.status.grid(row=7, column=0, sticky="ew", padx=22, pady=(4, 10))
 
     def _toggle_panel(self):
         self.cfg["panel"] = not self.cfg["panel"]
@@ -938,7 +965,8 @@ class App(ctk.CTk):
         except OSError as exc:
             self.say(f"No se ha podido cambiar el nombre: {exc.strerror}", YELLOW)
             return
-        for data in (self.cfg["keys"], self.cfg["volumes"], self.cfg["section_of"], self.engine.volumes):
+        for data in (self.cfg["keys"], self.cfg["volumes"], self.cfg["section_of"], self.cfg["trims"],
+                     self.engine.volumes):
             data.pop(new, None)  # restos de un sonido borrado que se llamaba igual
             if sound in data:
                 data[new] = data.pop(sound)
@@ -1060,7 +1088,8 @@ class App(ctk.CTk):
         entries = [("Escuchar solo yo", lambda: self.trigger(sound, only_me=True))]
         if sound in self.engine.playing():
             entries.append(("Parar este sonido", lambda: self.engine.stop_one(sound)))
-        entries += [("Cambiar nombre", lambda: self._rename_sound(sound)), None, "Mover a"]
+        entries += [("Cambiar nombre", lambda: self._rename_sound(sound)),
+                    ("Recortar", lambda: self._open_trim(sound)), None, "Mover a"]
         for section in [None] + self.cfg["sections"]:
             title = section or "General"
             if section == current:
@@ -1168,6 +1197,7 @@ class App(ctk.CTk):
         """La X esconde la ventana: el micro y las teclas siguen funcionando."""
         self._end_capture()
         self._close_volume()
+        self._close_trim()
         self.focus_set()
         self._apply_keys()
         self.withdraw()
@@ -1245,10 +1275,11 @@ class App(ctk.CTk):
 
     def _load(self, name):
         path = SOUNDS / name
-        stamp = path.stat().st_mtime
+        trim = self.cfg["trims"].get(name)
+        stamp = (path.stat().st_mtime, trim)
         with self.cache_lock:
             if name not in self.cache or self.cache[name][0] != stamp:
-                self.cache[name] = (stamp, audio.load_sound(path))
+                self.cache[name] = (stamp, audio.load_sound(path, trim))
             return self.cache[name][1]
 
     def trigger(self, name, only_me=False):
@@ -1288,6 +1319,7 @@ class App(ctk.CTk):
                 self.say(f"No se ha podido añadir {source.name}: {exc.strerror}", YELLOW)
                 continue
             added += 1
+            self.cfg["trims"].pop(target.name, None)  # resto de un sonido borrado que se llamaba igual
             if self.section is not None:
                 self.cfg["section_of"][target.name] = self.section
                 self._save()
@@ -1341,6 +1373,175 @@ class App(ctk.CTk):
             self.toast.destroy()
         self.toast = None
 
+    # --- copia de todo ---
+    def _copy_menu(self):
+        button = self.copy_button
+        self._popup_menu(SimpleNamespace(x_root=button.winfo_rootx(), time=0,
+                                         y_root=button.winfo_rooty() + button.winfo_height()), ACCENT, [
+            "Sonidos, teclas, apartados y volúmenes",
+            ("Guardar una copia", self._save_copy), ("Cargar una copia", self._load_copy)])
+
+    def _in_background(self, work, done):
+        """Hace algo lento fuera de la ventana y luego llama a done(resultado, problema) desde ella."""
+        def run():
+            result, problem = None, ""
+            try:
+                result = work()
+            except RuntimeError as exc:
+                problem = str(exc)
+            except Exception as exc:
+                problem = f"No se ha podido: {getattr(exc, 'strerror', None) or exc}"
+            self.actions.put(lambda: done(result, problem))
+        threading.Thread(target=run, daemon=True).start()
+
+    def _save_copy(self):
+        target = filedialog.asksaveasfilename(
+            parent=self, title="Guardar una copia", defaultextension=".zip", filetypes=[("Copia de la Soundboard", "*.zip")],
+            initialfile=f"Copia Soundboard {strftime('%Y-%m-%d')}.zip")
+        if not target:
+            return
+        names = self._ordered()
+        settings = copia.settings_of({**self.cfg, "order": names}, names, STOP)
+        self.say("Guardando la copia…")
+        self._in_background(lambda: copia.save(target, SOUNDS, names, settings), lambda _result, problem: self.say(
+            problem or f"Copia guardada con {len(names)} sonidos: {Path(target).name}", YELLOW if problem else GREEN))
+
+    def _load_copy(self):
+        source = filedialog.askopenfilename(parent=self, title="Cargar una copia",
+                                            filetypes=[("Copia de la Soundboard", "*.zip")])
+        if source:
+            self.say("Leyendo la copia…")
+            self._in_background(lambda: copia.load(source, DATA / "copia", audio.EXTENSIONS, STOP, KEY_NAMES),
+                                self._copy_read)
+
+    def _copy_read(self, result, problem):
+        if problem:
+            self.say(problem, YELLOW)
+        elif not self.files or messagebox.askokcancel("Cargar una copia", parent=self, message=(
+                f"La copia tiene {len(result[0])} sonidos.\n\nLos que ya tengas con el mismo nombre se quedarán como en la "
+                "copia, con su tecla, su volumen y su apartado. El resto no se toca.")):
+            self._apply_copy(*result)
+        else:
+            self.say("")
+        shutil.rmtree(DATA / "copia", ignore_errors=True)
+
+    def _apply_copy(self, names, data):
+        """Mete los sonidos ya descomprimidos y pone sus ajustes."""
+        mine = {n.lower(): n for n in self.files}  # para Windows, «Boom.mp3» y «boom.mp3» son el mismo
+        failed, placed = 0, {STOP: STOP}
+        for name in names:
+            source, target = DATA / "copia" / name, SOUNDS / mine.get(name.lower(), name)
+            try:
+                if not target.exists() or not filecmp.cmp(source, target, shallow=False):
+                    if target.exists() and not recycle(target):
+                        raise OSError
+                    shutil.move(source, target)
+                placed[name] = target.name
+            except OSError:
+                failed += 1
+        cfg = self.cfg
+        for part in copia.BY_SOUND:
+            for name, real in placed.items():
+                if name != STOP or name in data[part]:
+                    cfg[part].pop(real, None)
+        for name, combo in data["keys"].items():
+            if name in placed:
+                for other in [n for n, c in cfg["keys"].items() if c == combo]:  # una tecla, un sonido
+                    del cfg["keys"][other]
+                cfg["keys"][placed[name]] = combo
+        known = {s.lower(): s for s in cfg["sections"]}
+        for section in data["sections"]:
+            if section.lower() not in known:
+                known[section.lower()] = section
+                cfg["sections"].append(section)
+        for name, section in data["section_of"].items():
+            if name in placed:
+                cfg["section_of"][placed[name]] = known[section.lower()]
+        for part in ("volumes", "trims"):
+            cfg[part].update({placed[n]: v for n, v in data[part].items() if n in placed})
+        order = [placed[n] for n in data["order"] if n in placed]
+        cfg["order"] = order + [n for n in self._ordered() if n not in order]
+        self.engine.volumes.clear()
+        self.engine.volumes.update(cfg["volumes"])
+        if data["friends_gain"] is not None:
+            self._gain("friends_gain", data["friends_gain"])
+        self._save()
+        self.files = None  # para que lo dibuje todo otra vez
+        self._scan_folder()
+        if failed:
+            self.say(f"Copia cargada, pero {failed} sonidos no se han podido cambiar", YELLOW)
+        else:
+            self.say(f"Copia cargada: {len(names)} sonidos", GREEN)
+
+    # --- versiones nuevas ---
+    def _look_for_update(self):
+        """Mira al abrirse y cada 4 horas. Si no hay internet, no molesta."""
+        self.after(4 * 3600 * 1000, self._look_for_update)
+        if actualizar.current() is not None:
+            self._in_background(lambda: actualizar.newer(DATA / "actualizacion"),
+                                lambda found, _problem: found and self._offer_update(found))
+
+    def _offer_update(self, version):
+        if self.version and self.version["numero"] == version["numero"]:
+            return
+        self.version = version
+        self._update_note(f"Hay una versión nueva: 1.{version['numero']}. La app se cierra y se vuelve a abrir sola.")
+
+    def _update_note(self, text, busy=False):
+        self.update_text.configure(text=text)
+        for button in self.update_buttons:
+            button.configure(state="disabled" if busy else "normal")
+        self.update_bar.grid()
+
+    def _update_app(self):
+        self._update_note("Descargando la versión nueva…", busy=True)
+        self._save()
+
+        def done(program, problem):
+            if not problem:
+                try:
+                    actualizar.install(program)
+                    self._update_note("Instalando…", busy=True)
+                    return
+                except OSError as exc:
+                    problem = f"No se ha podido abrir el instalador: {exc.strerror}"
+            version = self.version
+            self._update_note(problem)
+            self._in_background(lambda: actualizar.newer(DATA / "actualizacion"),  # por si ha salido otra entretanto
+                                lambda found, _problem: setattr(self, "version", found or version))
+        self._in_background(lambda: actualizar.fetch(DATA / "actualizacion", self.version), done)
+
+    # --- recortar ---
+    def _open_trim(self, sound):
+        self._close_trim()
+        self._end_capture()
+        self._apply_keys()
+        self.trim = TrimEditor(self, sound)
+
+    def _close_trim(self):
+        if self.trim:
+            self.engine.stop_one(PREVIEW)
+            self.focus_set()
+            self.trim.destroy()
+            self.trim = None
+            self._apply_keys()
+
+    def _set_trim(self, sound, trim):
+        """trim es [inicio, final] en segundos, o None para que suene entero."""
+        self._close_trim()
+        if trim:
+            self.cfg["trims"][sound] = trim
+        else:
+            self.cfg["trims"].pop(sound, None)
+        self._save()
+        self.engine.stop_one(sound)
+        with self.cache_lock:
+            self.cache.pop(sound, None)
+        if sound in self.times:
+            self.times[sound].configure(text="")  # _tick pone la duración nueva cuando esté cargado
+        threading.Thread(target=self._preload, args=([sound],), daemon=True).start()
+        self.say(f"{Path(sound).stem} recortado" if trim else f"{Path(sound).stem} suena entero", GREEN)
+
     # --- teclas ---
     def _capture(self, name):
         self._end_capture()
@@ -1359,6 +1560,7 @@ class App(ctk.CTk):
     def _on_key(self, event):
         if event.keycode == 0x1B:
             self._close_menu()
+            self._close_trim()
         if not self.capturing:
             return
         vk = event.keycode
@@ -1647,6 +1849,183 @@ class App(ctk.CTk):
         self._save()
         self.engine.close()
         self.destroy()
+
+
+
+class TrimEditor(ctk.CTkFrame):
+    """Tapa la ventana con la onda de un sonido, para elegir dónde empieza y dónde acaba."""
+    WIDTH, HEIGHT, SHORTEST = 680, 150, 0.1
+
+    def __init__(self, app, sound):
+        super().__init__(app, fg_color=BG, corner_radius=0)
+        self.app, self.sound, self.mono, self.dragging = app, sound, None, None
+        self.color = app.pads[sound][1] if sound in app.pads else ACCENT
+        self.place(x=0, y=0, relwidth=1, relheight=1)
+        self.lift()
+        card = ctk.CTkFrame(self, fg_color=PANEL, corner_radius=16, border_width=1, border_color=CARD)
+        card.place(relx=0.5, rely=0.5, anchor="center")
+        name = Path(sound).stem
+        ctk.CTkLabel(card, text="Recortar", text_color=TEXT, font=ctk.CTkFont(FONT_BOLD, 24)).grid(
+            row=0, column=0, sticky="w", padx=32, pady=(26, 0))
+        ctk.CTkLabel(card, text=name if len(name) <= 70 else name[:69] + "…", text_color=MUTED,
+                     font=ctk.CTkFont(FONT, 15)).grid(row=1, column=0, sticky="w", padx=32)
+        scale = app._get_window_scaling()
+        self.w, self.h = int(self.WIDTH * scale), int(self.HEIGHT * scale)
+        self.canvas = tk.Canvas(card, width=self.w, height=self.h, bg=BG, highlightthickness=0, cursor="sb_h_double_arrow")
+        self.canvas.grid(row=2, column=0, padx=32, pady=(16, 0))
+        self.canvas.create_text(self.w / 2, self.h / 2, text="Cargando…", fill=MUTED, font=(FONT, 12), tags="wait")
+        self.canvas.bind("<Button-1>", self._press)
+        self.canvas.bind("<B1-Motion>", self._move)
+
+        times = ctk.CTkFrame(card, fg_color="transparent")
+        times.grid(row=3, column=0, sticky="ew", padx=32, pady=(14, 0))
+        times.grid_columnconfigure(2, weight=1)
+        font = ctk.CTkFont(FONT, 14)
+        self.entries = []
+        for i, text in enumerate(("Empieza en", "Acaba en")):
+            box = ctk.CTkFrame(times, fg_color="transparent")
+            box.grid(row=0, column=i, padx=(0, 22))
+            ctk.CTkLabel(box, text=text, text_color=MUTED, font=font).grid(row=0, column=0, padx=(0, 8))
+            entry = ctk.CTkEntry(box, width=72, height=30, corner_radius=6, border_width=1, border_color=HOVER,
+                                 fg_color=BG, text_color=TEXT, font=ctk.CTkFont(FONT_BOLD, 14), justify="center")
+            entry.grid(row=0, column=1)
+            ctk.CTkLabel(box, text="s", text_color=MUTED, font=font).grid(row=0, column=2, padx=(6, 0))
+            entry.bind("<Return>", lambda _event: app.focus_set())  # al salir de la casilla se aplica
+            entry.bind("<KP_Enter>", lambda _event: app.focus_set())
+            entry.bind("<FocusIn>", lambda _event: app.hotkeys.set({}))
+            entry.bind("<FocusOut>", lambda _event, x=i: self._typed(x))
+            self.entries.append(entry)
+        self.length = ctk.CTkLabel(times, text="", text_color=TEXT, font=ctk.CTkFont(FONT_BOLD, 14))
+        self.length.grid(row=0, column=2, sticky="e")
+        self.note = ctk.CTkLabel(card, text="Arrastra los bordes de la onda. El archivo original no se toca.",
+                                 text_color=MUTED, font=font)
+        self.note.grid(row=4, column=0, sticky="w", padx=32, pady=(10, 0))
+
+        row = ctk.CTkFrame(card, fg_color="transparent")
+        row.grid(row=5, column=0, sticky="ew", padx=32, pady=(14, 28))
+        row.grid_columnconfigure(3, weight=1)
+        self.play = app._button(row, "Escuchar", self._listen, width=100)
+        self.buttons = [self.play, app._button(row, "Quitar silencios", lambda: self._select(*audio.sounding(self.mono)), width=136),
+                        app._button(row, "Entero", lambda: self._select(0, self.total), width=80),
+                        app._button(row, "Guardar", self._save, ACCENT, width=100)]
+        for button, column in zip(self.buttons, (0, 1, 2, 5)):
+            button.grid(row=0, column=column, padx=(8 if column else 0, 0))
+            button.configure(state="disabled")
+        app._button(row, "Cancelar", app._close_trim, width=96).grid(row=0, column=4)
+        app._in_background(lambda: audio.read_sound(SOUNDS / sound), self._ready)
+
+    def _ready(self, mono, problem):
+        if self.app.trim is not self:  # se ha cerrado antes de terminar de cargar
+            return
+        self.canvas.delete("wait")
+        if problem:
+            self._say(problem, YELLOW)
+            return
+        self.mono, self.total = mono, len(mono) / audio.SR
+        self.shortest = min(self.SHORTEST, self.total)
+        step = max(3, round(4 * self.w / self.WIDTH))
+        self.bars = []
+        for i, height in enumerate(audio.outline(mono, self.w // step)):
+            half = max(1, height * (self.h / 2 - 12))
+            x = i * step + step / 2
+            self.bars.append((x, self.canvas.create_line(x, self.h / 2 - half, x, self.h / 2 + half, width=step - 1)))
+        self.head = self.canvas.create_line(-9, 0, -9, self.h, fill=TEXT, width=2)
+        self.edges = [(self.canvas.create_line(0, 0, 0, self.h, fill=TEXT, width=3),
+                       self.canvas.create_rectangle(0, 0, 0, 0, fill=TEXT, width=0)) for _ in range(2)]
+        for button in self.buttons:
+            button.configure(state="normal")
+        self._select(*(self.app.cfg["trims"].get(self.sound) or (0, self.total)))
+        self._follow()
+
+    def _say(self, text, color=MUTED):
+        self.note.configure(text=text, text_color=color)
+
+    def _select(self, start, end):
+        self.app.engine.stop_one(PREVIEW)
+        end = min(max(end, self.shortest), self.total)
+        self.start, self.end = max(0, min(start, end - self.shortest)), end
+        spots = [self.start / self.total * self.w, self.end / self.total * self.w]
+        dark = blend(self.color, 0.25)
+        for x, bar in self.bars:
+            self.canvas.itemconfigure(bar, fill=self.color if spots[0] <= x <= spots[1] else dark)
+        grip = self.h * 0.16
+        for (line, handle), x, inside in zip(self.edges, spots, (1, -1)):
+            x = min(max(x, 1), self.w - 2)
+            self.canvas.coords(line, x, 0, x, self.h)
+            self.canvas.coords(handle, x, self.h / 2 - grip, x + inside * self.w * 0.012, self.h / 2 + grip)
+        for entry, value in zip(self.entries, (self.start, self.end)):
+            entry.delete(0, "end")
+            entry.insert(0, f"{value:.2f}".replace(".", ","))
+        self.length.configure(text=f"Dura {self.end - self.start:.2f} s".replace(".", ","))
+
+    def _typed(self, which):
+        self.app._apply_keys()
+        if self.mono is None:
+            return
+        values = [self.start, self.end]
+        try:
+            value = float(self.entries[which].get().strip().replace(",", "."))
+            if math.isfinite(value) and abs(value - values[which]) > 0.005:  # sin tocarla no se pierde precisión
+                values[which] = max(0, value)
+        except ValueError:
+            pass
+        if values[0] >= values[1]:
+            values = [self.start, self.end]
+        self._select(*values)
+
+    def _press(self, event):
+        if self.mono is not None:
+            middle = (self.start + self.end) / 2 / self.total * self.w
+            self.dragging = 0 if event.x < middle else 1
+            self._move(event)
+
+    def _move(self, event):
+        if self.mono is None or self.dragging is None:
+            return
+        value = min(max(event.x / self.w, 0), 1) * self.total
+        if self.dragging == 0:
+            self._select(min(value, self.end - self.shortest), self.end)
+        else:
+            self._select(self.start, max(value, self.start + self.shortest))
+
+    def _piece(self):
+        """El trozo elegido, listo para sonar; None si está en silencio."""
+        try:
+            return audio.level(audio.cut(self.mono, (self.start, self.end)))
+        except RuntimeError:
+            self._say("Ese trozo está en silencio. Elige otro.", YELLOW)
+            return None
+
+    def _listen(self):
+        engine = self.app.engine
+        if PREVIEW in engine.playing():
+            engine.stop_one(PREVIEW)
+            return
+        piece = self._piece()
+        if piece is not None:
+            self._say("Solo lo oyes tú." if engine.phones_ok else "No puedo reproducirlo: revisa «Tus cascos».",
+                      MUTED if engine.phones_ok else YELLOW)
+            engine.volumes[PREVIEW] = self.app.cfg["volumes"].get(self.sound, 1)
+            engine.play(PREVIEW, piece, only_me=True)
+
+    def _follow(self):
+        """Mueve la línea que marca por dónde va."""
+        if self.app.trim is not self:
+            return
+        done = self.app.engine.progress().get(PREVIEW)
+        x = -9 if done is None else (self.start + min(1, done[0]) * (self.end - self.start)) / self.total * self.w
+        self.canvas.coords(self.head, x, 0, x, self.h)
+        text = "Escuchar" if done is None else "Parar"
+        if self.play.cget("text") != text:
+            self.play.configure(text=text)
+        self.after(40, self._follow)
+
+    def _save(self):
+        self.app.focus_set()
+        self.app.update_idletasks()
+        if self._piece() is not None:
+            whole = self.start < 0.005 and self.end > self.total - 0.005
+            self.app._set_trim(self.sound, None if whole else [round(self.start, 3), round(self.end, 3)])
 
 
 if __name__ == "__main__":

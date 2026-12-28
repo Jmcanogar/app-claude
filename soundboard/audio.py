@@ -31,8 +31,46 @@ CLEAN = 2.0                # hasta este volumen un sonido no se satura; tus casc
 VIRTUAL = ("cable", "voicemeeter", "vb-audio")
 
 
-def load_sound(path):
-    """Devuelve el sonido en mono, 48 kHz, con el volumen igualado."""
+def load_sound(path, trim=None):
+    """El sonido listo para sonar: recortado, si hace falta, y con el volumen igualado."""
+    return level(cut(read_sound(path), trim))
+
+
+def cut(mono, trim):
+    """Se queda con el trozo de trim, (inicio, final) en segundos. El archivo no se toca."""
+    if not trim:
+        return mono
+    start, end = int(trim[0] * SR), min(len(mono), int(trim[1] * SR))
+    if end - start < SR // 20:  # el archivo ya no es el que se recortó
+        return mono
+    piece = mono[start:end].copy()
+    edge = SR // 200  # 5 ms suaves en cada corte, para que no suene un chasquido
+    if start:
+        piece[:edge] *= np.linspace(0, 1, edge, dtype=np.float32)
+    if end < len(mono):
+        piece[-edge:] *= np.linspace(1, 0, edge, dtype=np.float32)
+    return piece
+
+
+def sounding(mono):
+    """(inicio, final) en segundos de la parte que se oye, sin los silencios de los lados."""
+    size = SR // 100
+    blocks = np.abs(mono[:len(mono) // size * size]).reshape(-1, size).max(axis=1)
+    if not len(blocks) or not blocks.max():
+        return 0.0, len(mono) / SR
+    loud = np.flatnonzero(blocks > blocks.max() * 0.02)
+    return max(0, loud[0] - 2) / 100, min(len(mono) / SR, (loud[-1] + 6) / 100)
+
+
+def outline(mono, columns):
+    """Altura de la onda, de 0 a 1, en cada columna del dibujo."""
+    edges = np.linspace(0, len(mono), columns + 1).astype(int)[:-1]
+    heights = np.maximum.reduceat(np.abs(mono), np.minimum(edges, len(mono) - 1))
+    return heights / max(float(heights.max()), 1e-6)
+
+
+def read_sound(path):
+    """El archivo entero, en mono y a 48 kHz."""
     try:
         data, sr = sf.read(str(path), dtype="float32", always_2d=True)
         mono = data.mean(axis=1)
@@ -49,6 +87,10 @@ def load_sound(path):
         mono = np.frombuffer(result.stdout, dtype=np.float32)
     if len(mono) == 0:
         raise RuntimeError("el archivo no tiene audio")
+    return mono
+
+
+def level(mono):
     peak = float(np.abs(mono).max())
     rms = float(np.sqrt(np.mean(mono ** 2)))
     if peak < 1e-5:

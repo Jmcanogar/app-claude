@@ -7,11 +7,14 @@ def sub(p, pairs):
         assert s.count(a) == 1, a; s = s.replace(a, c)
     p.write_text(s, encoding="utf-8")
 sub(b/"prueba/src/bandeja.py", [('CLASS_NAME = "SoundboardBandeja"', 'CLASS_NAME = "SoundboardBandejaPrueba"')])
+web = (b/"prueba/web"); (web/"version.json").unlink(missing_ok=True)
+sub(b/"prueba/src/actualizar.py", [('"https://github.com/Jmcanogar/app-claude/releases/download/soundboard/"', repr(web.resolve().as_uri() + "/"))])
 sub(b/"prueba/src/app.py", [('"SoundboardMemesDiscord"', '"SoundboardMemesPrueba"'), ('/ "Soundboard" if', '/ "SoundboardPrueba" if'),
  ("            self.devices = audio.list_devices()\n", "            self.devices = {**audio.list_devices(), 'mics': {}, 'cables': {}, 'default_mic': None, 'default_cable': None}\n"),
  ("    App(HIDDEN in sys.argv).mainloop()", '''    app = App(HIDDEN in sys.argv)
     app.engine.phones_gain = 0
     fallos = []
+    pathlib_web = Path(''' + repr(str(web.resolve())) + ''')
     app.report_callback_exception = lambda kind, value, _tb: fallos.append(repr(value))
     def intenta(accion):
         try: accion()
@@ -29,11 +32,28 @@ sub(b/"prueba/src/app.py", [('"SoundboardMemesDiscord"', '"SoundboardMemesPrueba
             intenta(accion)
         for paso in ("instalar", "reiniciar", "discord"): intenta(lambda: app._open_guide(paso))
         intenta(app._close_guide)
+        def copia_entera():
+            copia.save(DATA/"copia.zip", SOUNDS, app.files, copia.settings_of(app.cfg, app.files, STOP))
+            app._apply_copy(*copia.load(DATA/"copia.zip", DATA/"copia", audio.EXTENSIONS, STOP, KEY_NAMES))
+        intenta(copia_entera)
+        intenta(lambda: app._open_trim(app.files[0]))
+        intenta(app._close_trim)
+        intenta(lambda: app._set_trim(app.files[0], [0.2, 0.7]))
+        intenta(lambda: app._set_trim(app.files[0], None))
+        def espera_version():
+            aviso = pathlib_web/"version.json"
+            if aviso.exists() and app.version is None:
+                intenta(lambda: app._offer_update(actualizar.newer(DATA/"actualizacion")))
+                aviso.unlink()  # solo una vez: la app que se abra después no debe repetirlo
+                app._update_app()
+            else:
+                app.after(300, espera_version)
+        app.after(1500, espera_version)
         intenta(vbcable.defaults)
         intenta(lambda: vbcable.download(DATA).stat())  # la descarga oficial sigue existiendo y es la misma
         for name in app.files: app.trigger(name)
         app.after(700, lambda: (DATA/"informe.json").write_text(json.dumps({"exe": sys.executable, "sonidos": app.files,
-            "suena": list(app.engine.playing()), "fallos": fallos, "ruido": app.engine.denoiser is not None, "salida": [type(x).__name__ for x in app.engine.streams],
+            "suena": list(app.engine.playing()), "fallos": fallos, "actualizada": UPDATED in sys.argv, "ruido": app.engine.denoiser is not None, "salida": [type(x).__name__ for x in app.engine.streams],
             "bandeja": app.tray.ok, "ventana": app.state(), "estado": app.status.cget("text")}), encoding="utf-8"))
     app.after(3000, report)
     app.mainloop()''')])
