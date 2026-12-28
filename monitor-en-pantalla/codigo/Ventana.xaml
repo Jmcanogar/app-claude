@@ -1,0 +1,56 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Monitor en pantalla" Width="1000" Height="740" MinWidth="960" MinHeight="560" WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Fondo}" Foreground="{DynamicResource Texto}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
+  <Window.Resources>
+    <Style x:Key="Mini" TargetType="Button" BasedOn="{StaticResource Discreto}"><Setter Property="FontFamily" Value="{StaticResource Iconos}"/><Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{DynamicResource Suave}"/><Setter Property="Padding" Value="7,7"/></Style>
+    <Style x:Key="Rotulo" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Suave}"/><Setter Property="Width" Value="74"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+  </Window.Resources>
+  <DockPanel x:Name="Raiz" Background="{DynamicResource Fondo}">
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource Panel}" Padding="28,14">
+      <DockPanel MinHeight="38">
+        <Button x:Name="Mostrar" DockPanel.Dock="Right" Style="{StaticResource Principal}" Content="Ocultar panel" Margin="16,0,0,0" VerticalAlignment="Center"/>
+        <Button x:Name="Reponer" DockPanel.Dock="Right" Style="{StaticResource Discreto}" Content="Volver a lo normal" VerticalAlignment="Center"/>
+        <TextBlock x:Name="Estado" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+      </DockPanel>
+    </Border>
+    <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="470"/></Grid.ColumnDefinitions>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="28,22,16,20">
+          <StackPanel Orientation="Horizontal" Margin="-4,-6,0,12">
+            <RadioButton x:Name="VerDatos" GroupName="parte" Content="Qué se ve" IsChecked="True" FontSize="16" Padding="12,6"/>
+            <RadioButton x:Name="VerJuegos" GroupName="parte" Content="En qué juegos" FontSize="16" Padding="12,6"/>
+          </StackPanel>
+          <StackPanel x:Name="ParteJuegos" Visibility="Collapsed">
+            <StackPanel x:Name="Cuando" Margin="0,0,0,12"/>
+            <DockPanel Margin="0,0,0,10">
+              <Button x:Name="BuscarExe" DockPanel.Dock="Right" Content="Añadir otro…"/>
+              <TextBlock x:Name="Cuantos" Style="{StaticResource Gris}" VerticalAlignment="Center"/>
+            </DockPanel>
+            <StackPanel x:Name="Juegos"/>
+            <TextBlock x:Name="RotuloAbiertos" Text="Abiertos ahora y que no están en la lista" Style="{StaticResource Gris}" Margin="0,14,0,8"/>
+            <StackPanel x:Name="Abiertos"/>
+          </StackPanel>
+          <StackPanel x:Name="ParteDatos"><CheckBox x:Name="SinPreguntar" Style="{StaticResource Casilla}" Margin="14,0,0,12" Content="Dar el permiso de los FPS una sola vez"/><StackPanel x:Name="Datos"/>
+          <TextBlock Style="{StaticResource Gris}" FontSize="13" Margin="0,10,0,0" Text="La temperatura del procesador no está porque Windows no la da sin instalar un controlador, y los antitrampas suelen bloquearlo."/></StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+      <Border Grid.Column="1" Background="{DynamicResource Lateral}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+          <StackPanel Margin="24,22,24,20">
+            <TextBlock Text="Cómo se ve" FontFamily="{StaticResource Titulos}" FontSize="20" Margin="0,0,0,12"/>
+            <Border CornerRadius="8" BorderBrush="{DynamicResource Borde}" BorderThickness="1" Height="238" ClipToBounds="True">
+              <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#5B7C99" Offset="0"/><GradientStop Color="#A9B7B4" Offset="0.55"/><GradientStop Color="#55684A" Offset="0.56"/><GradientStop Color="#2E3B2B" Offset="1"/></LinearGradientBrush></Border.Background>
+              <Viewbox x:Name="Muestra" Stretch="Uniform" StretchDirection="DownOnly" Margin="10"/>
+            </Border>
+            <StackPanel x:Name="Opciones" Margin="0,14,0,0"/>
+            <TextBlock Text="Atajos" FontFamily="{StaticResource Titulos}" FontSize="18" Margin="0,14,0,10"/>
+            <StackPanel x:Name="Atajos"/>
+            <CheckBox x:Name="Arranque" Style="{StaticResource Casilla}" Margin="0,16,0,0" Content="Abrir al encender el PC"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </DockPanel>
+</Window>

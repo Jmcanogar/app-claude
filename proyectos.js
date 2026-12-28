@@ -48,5 +48,14 @@ const PROYECTOS = [
     logo: "organizador-descargas/logo.png",
     colores: ["#ff9f6e", "#fb923c", "#fbbf24"],
     descarga: "https://github.com/Jmcanogar/app-claude/releases/download/organizador-descargas/Instalar-Organizador-de-descargas.exe"
+  },
+  {
+    nombre: "Monitor en pantalla",
+    frase: "Mira los FPS, la temperatura y el ping encima de tus juegos.",
+    detalles: ["Windows", "Gratis", "2026"],
+    carpeta: "monitor-en-pantalla/index.html",
+    logo: "monitor-en-pantalla/logo.png",
+    colores: ["#7ef0ac", "#34d399", "#4ade80"],
+    descarga: "https://github.com/Jmcanogar/app-claude/releases/download/monitor-en-pantalla/Instalar-Monitor-en-pantalla.exe"
   }
 ];

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor en pantalla</title>
+<meta name="description" content="App gratis de Windows para ver los FPS, la temperatura y el ping encima de tus juegos.">
+<link rel="icon" href="logo.png">
+<style>
+:root { --bg: #111315; --panel: #191c1f; --line: #2e3438; --text: #eef1f0; --muted: #a7b0ae; --accent: #7ef0ac; --dark: #0b120e; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 17px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.wrap { width: min(1120px, 100% - 40px); margin-inline: auto; }
+h1, h2 { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-weight: 700; line-height: 1.08; letter-spacing: -.025em; text-wrap: balance; }
+h1 { font-size: clamp(2.5rem, 5.4vw, 4.1rem); }
+h2 { font-size: clamp(1.8rem, 3.4vw, 2.5rem); }
+h3 { font-size: 1.1rem; line-height: 1.35; }
+header { display: flex; align-items: center; gap: 12px; padding: 22px 0; font-weight: 600; }
+header img { width: 34px; height: 34px; }
+header a { margin-left: auto; white-space: nowrap; color: var(--text); text-decoration: none; }
+header a:hover { color: var(--accent); }
+.hero { display: grid; grid-template-columns: 1fr 1.25fr; gap: 56px; align-items: center; padding: 40px 0 96px; }
+.hero p { color: var(--muted); font-size: 1.15rem; margin: 22px 0 32px; max-width: 32em; }
+.hero small { display: block; color: var(--muted); margin-top: 14px; font-size: .93rem; }
+.btn { display: inline-block; background: var(--accent); color: var(--dark); font-weight: 700; text-decoration: none; padding: 14px 26px; border-radius: 12px; }
+.btn:hover { background: #aef7cb; }
+.shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }
+.band { background: var(--panel); border-top: 1px solid var(--line); padding: 80px 0; }
+ul { list-style: none; padding: 0; margin: 40px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 28px 56px; }
+li { border-top: 1px solid var(--line); padding-top: 18px; }
+li p { color: var(--muted); margin-top: 4px; }
+.note { color: var(--muted); max-width: 68ch; }
+@media (max-width: 800px) {
+  .hero, ul { grid-template-columns: 1fr; }
+  .hero { gap: 40px; padding: 28px 0 64px; }
+  .band { padding: 56px 0; }
+}
+</style>
+</head>
+<body>
+<header class="wrap"><img src="logo.png" alt="">Monitor en pantalla<a href="../index.html">Mis proyectos</a></header>
+
+<main>
+<section class="wrap hero">
+  <div>
+    <h1>Mira tus FPS mientras juegas</h1>
+    <p>Un panel pequeño en una esquina con los FPS, la temperatura, el ping y lo que tú elijas.</p>
+    <a class="btn" href="https://github.com/Jmcanogar/app-claude/releases/download/monitor-en-pantalla/Instalar-Monitor-en-pantalla.exe">Descargar para Windows</a>
+    <small>Gratis. El instalador ocupa 2 MB. Windows 10 u 11 de 64 bits.</small>
+  </div>
+  <img class="shot" src="captura.png" alt="La app con la lista de juegos, la vista previa del panel y sus opciones">
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Qué puedes hacer</h2>
+    <ul>
+      <li><h3>Tú eliges qué se ve</h3><p>21 datos: FPS, gráfica, procesador, memoria, ping, disco, hora y más.</p></li>
+      <li><h3>Solo en tus juegos</h3><p>Encuentra los que tienes instalados y marcas en cuáles sale. Si falta uno, lo añades.</p></li>
+      <li><h3>Sin molestar</h3><p>Los clics lo atraviesan y no le quita el foco al juego.</p></li>
+      <li><h3>Atajos de teclado</h3><p>Ctrl + Mayús + F10 lo quita o lo pone. Ctrl + Mayús + F11 lo cambia de sitio. Puedes cambiar los dos.</p></li>
+      <li><h3>A tu gusto</h3><p>Seis sitios, cuatro tamaños, ocho colores y opción de ponerlo en otra pantalla.</p></li>
+      <li><h3>Avisa si algo va mal</h3><p>Los datos se ponen en amarillo o en rojo, por ejemplo si la gráfica se calienta.</p></li>
+    </ul>
+    <p class="note">Para contar los FPS, Windows pide permiso de administrador. Los demás datos no lo necesitan.</p>
+    <p class="note" style="margin-top:14px">En los juegos a pantalla completa exclusiva el panel puede no salir. Pon el juego en ventana sin bordes.</p>
+    <p class="note" style="margin-top:14px">Si Windows muestra "Windows protegió su PC", pulsa Más información y luego Ejecutar de todas formas. Sale porque la app no tiene una firma de pago.</p>
+  </div>
+</section>
+</main>
+</body>
+</html>

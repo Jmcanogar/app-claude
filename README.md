@@ -9,6 +9,7 @@ Apps hechas con Claude. Cada una está en su carpeta.
 | [Optimizador de PC](optimizador-pc/) | Optimiza Windows eligiendo qué cambiar |
 | [Conversor de archivos](conversor-archivos/) | Convierte fotos, vídeos, audio y PDF, y saca el MP3 de un enlace |
 | [Organizador de descargas](organizador-descargas/) | Ordena la carpeta Descargas y encuentra archivos repetidos |
+| [Monitor en pantalla](monitor-en-pantalla/) | Muestra los FPS, la temperatura y el ping encima de los juegos |
 
 `index.html` es la portada. Para añadir un proyecto:
 
