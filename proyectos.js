@@ -21,5 +21,14 @@ const PROYECTOS = [
     logo: "apagado-programado/logo.png",
     colores: ["#60a5fa", "#38bdf8", "#818cf8"],
     descarga: "https://github.com/Jmcanogar/app-claude/releases/download/apagado-programado/Apagado-programado.exe"
+  },
+  {
+    nombre: "A Punto",
+    frase: "Optimiza Windows eligiendo tú qué cambiar, con cada opción explicada.",
+    detalles: ["Windows", "Gratis", "2026"],
+    carpeta: "a-punto/index.html",
+    logo: "a-punto/logo.png",
+    colores: ["#4fd1b0", "#34d399", "#2dd4bf"],
+    descarga: "https://github.com/Jmcanogar/app-claude/releases/download/a-punto/A-Punto.exe"
   }
 ];

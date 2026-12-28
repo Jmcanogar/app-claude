@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Punto</title>
+<meta name="description" content="App gratis para optimizar Windows eligiendo qué cambiar, con cada opción explicada.">
+<link rel="icon" href="logo.png">
+<style>
+:root { --bg: #0c0e15; --panel: #141722; --line: #2a3044; --text: #eceef6; --muted: #a3abc2; --accent: #4fd1b0; --dark: #0a0c12; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 17px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.wrap { width: min(1120px, 100% - 40px); margin-inline: auto; }
+h1, h2 { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-weight: 700; line-height: 1.08; letter-spacing: -.025em; text-wrap: balance; }
+h1 { font-size: clamp(2.5rem, 5.4vw, 4.1rem); }
+h2 { font-size: clamp(1.8rem, 3.4vw, 2.5rem); }
+h3 { font-size: 1.1rem; line-height: 1.35; }
+header { display: flex; align-items: center; gap: 12px; padding: 22px 0; font-weight: 600; }
+header img { width: 34px; height: 34px; }
+header a { margin-left: auto; white-space: nowrap; color: var(--text); text-decoration: none; }
+header a:hover { color: var(--accent); }
+.hero { display: grid; grid-template-columns: 1fr 1.25fr; gap: 56px; align-items: center; padding: 40px 0 96px; }
+.hero p { color: var(--muted); font-size: 1.15rem; margin: 22px 0 32px; max-width: 32em; }
+.hero small { display: block; color: var(--muted); margin-top: 14px; font-size: .93rem; }
+.btn { display: inline-block; background: var(--accent); color: var(--dark); font-weight: 700; text-decoration: none; padding: 14px 26px; border-radius: 12px; }
+.btn:hover { background: #86e3cb; }
+.shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }
+.band { background: var(--panel); border-top: 1px solid var(--line); padding: 80px 0; }
+ul { list-style: none; padding: 0; margin: 40px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 28px 56px; }
+li { border-top: 1px solid var(--line); padding-top: 18px; }
+li p { color: var(--muted); margin-top: 4px; }
+.note { color: var(--muted); max-width: 68ch; }
+@media (max-width: 800px) {
+  .hero, ul { grid-template-columns: 1fr; }
+  .hero { gap: 40px; padding: 28px 0 64px; }
+  .band { padding: 56px 0; }
+}
+</style>
+</head>
+<body>
+<header class="wrap"><img src="logo.png" alt="">A Punto<a href="../index.html">Mis proyectos</a></header>
+
+<main>
+<section class="wrap hero">
+  <div>
+    <h1>Optimiza tu PC decidiendo tú qué cambiar</h1>
+    <p>Marca lo que quieras, repásalo y aplícalo. Más de 70 opciones, cada una con una frase que explica qué hace y qué pegas tiene.</p>
+    <a class="btn" href="https://github.com/Jmcanogar/app-claude/releases/download/a-punto/A-Punto.exe">Descargar para Windows</a>
+    <small>Gratis. Ocupa menos de 200 KB y no hay que instalarla. Windows 10 u 11 de 64 bits.</small>
+  </div>
+  <img class="shot" src="captura.png" alt="El apartado Privacidad de la app, con casillas y una explicación en cada opción">
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Qué puedes hacer</h2>
+    <ul>
+      <li><h3>Liberar espacio</h3><p>Borra temporales, cachés de navegadores y restos de actualizaciones. Ves cuánto ocupan antes de borrar.</p></li>
+      <li><h3>Aligerar Windows</h3><p>Apaga programas que se abren solos, animaciones y trabajo en segundo plano.</p></li>
+      <li><h3>Jugar sin interrupciones</h3><p>Modo Juego, ratón sin aceleración y plan de alto rendimiento.</p></li>
+      <li><h3>Más privacidad</h3><p>Quita anuncios y sugerencias, y reduce los datos que se envían a Microsoft.</p></li>
+      <li><h3>Deshacer los ajustes</h3><p>La app guarda el valor que tenías y lo recupera cuando quieras. Lo que se borra no se puede recuperar.</p></li>
+      <li><h3>Reparar</h3><p>Revisa el disco y los archivos de Windows con las herramientas del propio sistema.</p></li>
+    </ul>
+    <p class="note">Es una primera versión y no todas las opciones se han probado en equipos reales. Deja marcado el punto de restauración y cambia pocas cosas cada vez.</p>
+    <p class="note" style="margin-top:14px">Si Windows muestra "Windows protegió su PC", pulsa Más información y luego Ejecutar de todas formas. Sale porque la app no tiene una firma de pago.</p>
+  </div>
+</section>
+</main>
+</body>
+</html>

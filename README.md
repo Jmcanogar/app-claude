@@ -6,6 +6,7 @@ Apps hechas con Claude. Cada una está en su carpeta.
 |---|---|
 | [Soundboard](soundboard/) | Pone sonidos por el micro para que se oigan en Discord |
 | [Apagado programado](apagado-programado/) | Apaga, reinicia o suspende el PC a la hora que elijas |
+| [A Punto](a-punto/) | Optimiza Windows eligiendo qué cambiar |
 
 `index.html` es la portada. Para añadir un proyecto:
 
