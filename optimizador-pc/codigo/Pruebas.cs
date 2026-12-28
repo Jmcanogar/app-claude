@@ -9,7 +9,7 @@ using Microsoft.Win32;
 
 static class Pruebas
 {
-    const string Clave = @"Software\APuntoPrueba";
+    const string Clave = @"Software\OptimizadorPCPrueba";
     static readonly StringBuilder informe = new StringBuilder();
     static int fallos;
 
@@ -31,7 +31,7 @@ static class Pruebas
 
     public static int Todas(string archivo)
     {
-        string carpeta = Path.Combine(Path.GetTempPath(), "APuntoPrueba-" + Guid.NewGuid().ToString("N"));
+        string carpeta = Path.Combine(Path.GetTempPath(), "OptimizadorPCPrueba-" + Guid.NewGuid().ToString("N"));
         try
         {
             List<Opcion> todas = Catalogo.Crear();

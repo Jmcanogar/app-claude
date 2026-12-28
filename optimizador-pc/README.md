@@ -1,10 +1,10 @@
-# A Punto
+# Optimizador de PC
 
 App de Windows para optimizar el PC eligiendo qué cambiar. Cada opción explica qué hace y qué pegas tiene.
 
 ## Usar
 
-1. Entra en [Releases](https://github.com/Jmcanogar/app-claude/releases/tag/a-punto) y descarga `A-Punto.exe`.
+1. Entra en [Releases](https://github.com/Jmcanogar/app-claude/releases/tag/optimizador-pc) y descarga `Optimizador-de-PC.exe`.
 2. Ábrelo; no hay que instalar nada. Si sale "Windows protegió su PC", pulsa **Más información > Ejecutar de todas formas**. Pide permiso de administrador para poder cambiar Windows.
 3. Marca opciones, pulsa **Revisar y aplicar** y confirma.
 
@@ -24,4 +24,4 @@ App de Windows para optimizar el PC eligiendo qué cambiar. Cada opción explica
 | `codigo/Pruebas.cs` | Pruebas en una clave y una carpeta aparte |
 | `codigo/compilar.ps1` | Crea el `.exe` con el compilador de C# que ya trae Windows y pasa las pruebas |
 
-Para verla sin cambiar nada: `"A Punto.exe" --simular`.
+Para verla sin cambiar nada: `"Optimizador de PC.exe" --simular`.
