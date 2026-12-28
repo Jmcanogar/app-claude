@@ -48,7 +48,7 @@ UPDATED = "--actualizada"  # la abre el instalador al terminar de actualizarla
 # BG, PANEL, CARD, HOVER, ACCENT, RED, GREEN, YELLOW, MUTED, TEXT y PADS: cambian con el tema
 globals().update(temas.palette(temas.PRESETS[temas.DEFAULT]))
 FONT, FONT_BOLD, FONT_ICON = "Segoe UI", "Segoe UI Semibold", "Segoe MDL2 Assets"
-ICONS = {"mic": "\ue720", "cable": "\ue8bd", "phones": "\ue7f6", "folder": "\ued25", "reload": "\ue72c", "settings": "\ue713", "copy": "\ue74e", "theme": "\ue790", "help": "\ue897"}
+ICONS = {"mic": "\ue720", "cable": "\ue8bd", "phones": "\ue7f6", "folder": "\ued25", "reload": "\ue72c", "copy": "\ue74e", "stop": "\ue71a", "theme": "\ue790", "help": "\ue897"}
 SEGMENTS = 40
 
 MOD_ALT, MOD_CTRL, MOD_SHIFT, MOD_NOREPEAT = 1, 2, 4, 0x4000
@@ -287,7 +287,7 @@ class App(ctk.CTk):
         self.cfg = {"keys": {}, "mic": None, "cable": None, "phones": None,
                     "mic_gain": 1.0, "friends_gain": 0.3, "phones_gain": 0.4, "gate": -42.0,
                     "voice_only": True, "volumes": {}, "tray_told": False, "background": True,
-                    "sections": [], "section_of": {}, "order": [], "size": None, "panel": True,
+                    "sections": [], "section_of": {}, "order": [], "size": None,
                     "guide": None, "windows_audio": None, "trims": {}, "theme": temas.DEFAULT, "themes": {}}
         try:
             self.cfg.update(json.loads(CONFIG.read_text(encoding="utf-8")))
@@ -312,6 +312,7 @@ class App(ctk.CTk):
         self.downloads_from = self.downloads_until = 0
         self.downloads_seen, self.offered, self.toast = {}, [], None
         self.guide = self.trim = self.custom = None
+        self.view, self.custom_from = "sonidos", None  # pestaña abierta, y desde cuál se entró a personalizar
         self.photo = self.photo_key = self.photo_timer = self.place_timer = None
         self.update_state = None  # texto del aviso de versión nueva y si está trabajando
         self.version = None  # versión nueva que se puede instalar
@@ -434,16 +435,10 @@ class App(ctk.CTk):
         self.logo = tk.PhotoImage(file=str(HERE / "icono.png"))
         Caption(head, None, TEXT, BG, image=self.logo).grid(row=0, column=0, padx=(0, 12))
         Caption(head, (FONT_BOLD, -round(23 * scale)), TEXT, BG, "Soundboard").grid(row=0, column=1, sticky="w")
-        self.panel_button = self._button(head, ICONS["settings"], self._toggle_panel, width=36,
-                                         font=ctk.CTkFont(FONT_ICON, 15))
-        self.panel_button.grid(row=0, column=5)
-        theme = self._button(head, ICONS["theme"], self._toggle_custom, width=36, font=ctk.CTkFont(FONT_ICON, 15))
-        theme.grid(row=0, column=4, padx=(0, 8))
-        Tip(theme, "Personalizar: temas, colores y foto de fondo.")
-        guide = self._button(head, ICONS["help"], self._open_guide, width=36, font=ctk.CTkFont(FONT_ICON, 15))
-        guide.grid(row=0, column=3, padx=(0, 8))
-        Tip(guide, "Cómo conectarla con Discord, paso a paso.")
-        Tip(self.panel_button, "Mostrar u ocultar los ajustes de audio, para ver más sonidos.")
+        self.view_buttons = {}
+        for column, (view, text, width) in enumerate((("sonidos", "Sonidos", 90), ("config", "Configuración", 128)), 3):
+            button = self.view_buttons[view] = self._button(head, text, lambda v=view: self._open_view(v), width=width)
+            button.grid(row=0, column=column, padx=(0 if column == 3 else 8, 0))
         self.search = ctk.CTkEntry(head, width=240, height=36, corner_radius=8, border_width=1, border_color=HOVER,
                                    fg_color=PANEL, text_color=TEXT, placeholder_text="Buscar sonido  (Ctrl + F)",
                                    placeholder_text_color=MUTED, font=ctk.CTkFont(FONT, 14))
@@ -477,11 +472,10 @@ class App(ctk.CTk):
 
         # a la izquierda el micro; a la derecha, apilados, Discord y los cascos
         panel = ctk.CTkFrame(self, fg_color="transparent")
-        panel.grid(row=3, column=0, sticky="ew", padx=20, pady=(14, 0))
+        panel.grid(row=3, column=0, sticky="ew", padx=20, pady=(16, 0))
         panel.grid_columnconfigure((0, 1), weight=1, uniform="p")
         panel.grid_rowconfigure(1, weight=1)
         self.menus = {}
-        self.panel = panel
 
         mic = self._device_card(panel, "mic", "Tu micro", GREEN)
         mic.master.grid(row=0, column=0, rowspan=2, sticky="nsew", padx=(0, 6))
@@ -554,32 +548,45 @@ class App(ctk.CTk):
             self.back_switch.select()
         self._show_start()
         Tip(self.menus["cable"], "Déjalo en CABLE Input. En Discord, elige como micro CABLE Output.")
-        self._show_panel()
+        for i, (icon, title, tip, text, command) in enumerate((
+                ("theme", "Colores y fondo", "Temas hechos, tus colores y fotos de fondo.", "Personalizar", self._toggle_custom),
+                ("stop", "Tecla para parar", "Corta todos los sonidos a la vez, también dentro de un juego.", None, None),
+                ("copy", "Copia de todo", "Guarda o carga tus sonidos con sus teclas, apartados, volúmenes y temas.",
+                 "Guardar o cargar", self._copy_menu),
+                ("reload", "Micro y cascos", "Vuelve a conectarlos. Úsalo si algo no se oye.", "Volver a conectar",
+                 self.refresh_devices),
+                ("folder", "Carpeta de sonidos", "Donde están guardados tus sonidos.", "Abrir carpeta",
+                 lambda: os.startfile(SOUNDS)),
+                ("help", "Conectar con Discord", "La guía, paso a paso.", "Ver la guía", self._open_guide))):
+            card = ctk.CTkFrame(panel, fg_color=PANEL, corner_radius=12, border_width=1, border_color=CARD)
+            card.grid(row=3 + i // 2, column=i % 2, sticky="ew", pady=(10, 0), padx=(6, 0) if i % 2 else (0, 6))
+            card.grid_columnconfigure(1, weight=1)
+            ctk.CTkLabel(card, text=ICONS[icon], width=24, text_color=ACCENT, font=ctk.CTkFont(FONT_ICON, 15)).grid(
+                row=0, column=0, padx=(16, 10), pady=8)
+            label = ctk.CTkLabel(card, text=title, text_color=TEXT, font=ctk.CTkFont(FONT, 14))
+            label.grid(row=0, column=1, sticky="w")
+            if command:
+                button = self._button(card, text, command, width=150, height=32, font=ctk.CTkFont(FONT, 13))
+            else:
+                button = self.stop_key = self._key_button(card, STOP)
+                button.configure(width=150, height=32, corner_radius=8, font=ctk.CTkFont(FONT, 13))
+            button.grid(row=0, column=2, padx=(8, 12))
+            Tip(label, tip)
+            if icon == "copy":
+                self.copy_button = button
 
         bar = ctk.CTkFrame(self, fg_color="transparent")
         bar.grid(row=4, column=0, sticky="ew", padx=20, pady=14)
         bar.grid_columnconfigure(4, weight=1)
         self._button(bar, "Parar todo", self.engine.stop_all, width=104, fg_color=blend(RED, 0.2),
                      hover_color=blend(RED, 0.32), text_color=RED).grid(row=0, column=0)
-        self.stop_key = self._key_button(bar, STOP)
-        self.stop_key.configure(width=170, height=36, corner_radius=8)
-        self.stop_key.grid(row=0, column=1, padx=(8, 18))
         for column, text, command, color, width, tip in (
-                (5, ICONS["copy"], self._copy_menu, None, 36,
-                 "Guardar o cargar una copia de todos tus sonidos, con sus teclas y apartados."),
-                (6, ICONS["folder"], lambda: os.startfile(SOUNDS), None, 36, "Abrir la carpeta donde se guardan tus sonidos."),
-                (7, ICONS["reload"], self.refresh_devices, None, 36,
-                 "Volver a conectar el micro y los cascos. Úsalo si algo no se oye."),
-                (8, "Descargar sonidos", self._download, None, 146,
+                (5, "Descargar sonidos", self._download, None, 146,
                  "Abre MyInstants. Cuando descargues un mp3, la app te ofrecerá añadirlo."),
-                (9, "Añadir sonidos", self._add, ACCENT, 130, "Elige uno o varios archivos de tu PC.")):
+                (6, "Añadir sonidos", self._add, ACCENT, 130, "Elige uno o varios archivos de tu PC.")):
             button = self._button(bar, text, command, color, width=width)
-            if text in ICONS.values():
-                button.configure(font=ctk.CTkFont(FONT_ICON, 15))
             button.grid(row=0, column=column, padx=(8 if column > 5 else 0, 0))
             Tip(button, tip)
-            if column == 5:
-                self.copy_button = button
 
         self.tab_bar = ctk.CTkFrame(self, fg_color="transparent", height=34)
         self.tab_bar.grid(row=5, column=0, sticky="ew", padx=20, pady=(0, 12))
@@ -592,21 +599,30 @@ class App(ctk.CTk):
 
         self.status = Caption(self, (FONT, -round(13 * scale)), MUTED, BG, height=round(22 * scale))
         self.status.grid(row=7, column=0, sticky="ew", padx=22, pady=(4, 10))
+        self.views = {"sonidos": (bar, self.tab_bar, self.board), "config": (panel,)}
+        self._show_view()
 
-    def _toggle_panel(self):
-        self.cfg["panel"] = not self.cfg["panel"]
-        self._show_panel()
-        self._save()
+    def _open_view(self, view):
+        """Las dos pestañas de arriba: los sonidos o la configuración."""
+        self._close_volume()
+        self._close_menu()
+        if self.capturing:
+            self._end_capture()
+            self.say("")  # quita la ayuda de las teclas
+        self.view = view
+        self._show_view()
+        self._apply_keys()
+        if self.photo:
+            self.update_idletasks()  # que cada pieza sepa ya dónde está, para darle su trozo de fondo
+            self._place_soon()
 
-    def _show_panel(self):
-        shown = self.cfg["panel"]
-        if shown:
-            self.panel.grid()
-        else:
-            self.panel.grid_remove()
-        self.panel_button.configure(fg_color=blend(ACCENT, 0.2) if shown else CARD,
-                                    hover_color=blend(ACCENT, 0.28) if shown else HOVER,
-                                    text_color=ACCENT if shown else TEXT)
+    def _show_view(self):
+        for name, parts in self.views.items():
+            on, button = name == self.view, self.view_buttons[name]
+            for part in parts:
+                part.grid() if on else part.grid_remove()
+            button.configure(fg_color=blend(ACCENT, 0.2) if on else PANEL, hover_color=blend(ACCENT, 0.28) if on else HOVER,
+                             text_color=ACCENT if on else MUTED)
 
     def _device_card(self, parent, kind, title, color):
         """Tarjeta con el nombre a la izquierda y su dispositivo a la derecha. Devuelve el interior."""
@@ -659,7 +675,7 @@ class App(ctk.CTk):
         combo = self.cfg["keys"].get(name)
         if name != STOP:
             return key_label(combo)
-        return f"Parar con {key_label(combo)}" if combo else "Poner tecla para parar"
+        return key_label(combo)
 
     def _key_colors(self, name):
         """Las teclas ya puestas destacan sobre las que faltan."""
@@ -867,6 +883,8 @@ class App(ctk.CTk):
 
     def _search_typed(self, _event):
         """Busca cuando dejas de escribir un instante, no en cada letra."""
+        if self.view != "sonidos":
+            self._open_view("sonidos")
         if self.search_timer:
             self.after_cancel(self.search_timer)
         self.search_timer = self.after(150, self._search_now)
@@ -1624,12 +1642,15 @@ class App(ctk.CTk):
         self._close_volume()
         self._end_capture()
         self._apply_keys()
+        self.custom_from = self.view
+        self._open_view("sonidos")  # para ver cómo quedan
         self.custom = personalizar.Customizer(self, FONT, FONT_BOLD, FONT_ICON)
 
     def _close_custom(self):
         if self.custom:
             self.custom.destroy()
             self.custom = None
+            self._open_view(self.custom_from)
 
     def _pick_theme(self, name):
         if name != self.cfg["theme"] and self.find_theme(name):
