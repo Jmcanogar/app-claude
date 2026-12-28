@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apagado programado</title>
+<meta name="description" content="App gratis de Windows para que el PC se apague solo a la hora que quieras.">
+<link rel="icon" href="logo.png">
+<style>
+:root { --bg: #0c0e15; --panel: #141722; --line: #2a3044; --text: #eceef6; --muted: #a3abc2; --blue: #60a5fa; --dark: #0a0c12; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 17px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.wrap { width: min(1120px, 100% - 40px); margin-inline: auto; }
+h1, h2 { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-weight: 700; line-height: 1.08; letter-spacing: -.025em; text-wrap: balance; }
+h1 { font-size: clamp(2.5rem, 5.4vw, 4.1rem); }
+h2 { font-size: clamp(1.8rem, 3.4vw, 2.5rem); }
+h3 { font-size: 1.1rem; line-height: 1.35; }
+header { display: flex; align-items: center; gap: 12px; padding: 22px 0; font-weight: 600; }
+header img { width: 34px; height: 34px; }
+header a { margin-left: auto; white-space: nowrap; color: var(--text); text-decoration: none; }
+header a:hover { color: var(--blue); }
+.hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 64px; align-items: center; padding: 40px 0 96px; }
+.hero p { color: var(--muted); font-size: 1.15rem; margin: 22px 0 32px; max-width: 32em; }
+.hero small { display: block; color: var(--muted); margin-top: 14px; font-size: .93rem; }
+.btn { display: inline-block; background: var(--blue); color: var(--dark); font-weight: 700; text-decoration: none; padding: 14px 26px; border-radius: 12px; }
+.btn:hover { background: #93c5fd; }
+.shot { display: block; width: 100%; max-width: 420px; height: auto; margin-inline: auto; border: 1px solid var(--line); border-radius: 18px; }
+.band { background: var(--panel); border-top: 1px solid var(--line); padding: 80px 0; }
+ul { list-style: none; padding: 0; margin: 40px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 28px 56px; }
+li { border-top: 1px solid var(--line); padding-top: 18px; }
+li p { color: var(--muted); margin-top: 4px; }
+.note { color: var(--muted); max-width: 68ch; }
+@media (max-width: 800px) {
+  .hero, ul { grid-template-columns: 1fr; }
+  .hero { gap: 40px; padding: 28px 0 64px; }
+  .band { padding: 56px 0; }
+}
+</style>
+</head>
+<body>
+<header class="wrap"><img src="logo.png" alt="">Apagado programado<a href="../index.html">Mis proyectos</a></header>
+
+<main>
+<section class="wrap hero">
+  <div>
+    <h1>Tu PC se apaga solo a la hora que digas</h1>
+    <p>Pulsa la hora en el reloj, dale a Programar y olvídate. También puede reiniciarse o suspenderse.</p>
+    <a class="btn" href="https://github.com/Jmcanogar/app-claude/releases/download/apagado-programado/Apagado-programado.exe">Descargar para Windows</a>
+    <small>Gratis. Ocupa 34 KB y no hay que instalarla. Windows 10 u 11.</small>
+  </div>
+  <img class="shot" src="captura.png" alt="La app, con un reloj para elegir la hora y el botón Programar">
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Qué puedes hacer</h2>
+    <ul>
+      <li><h3>A una hora o dentro de un tiempo</h3><p>Elige las 23:30 o "dentro de 2 horas". Siempre ves a qué hora se apagará.</p></li>
+      <li><h3>En segundo plano</h3><p>Cierra la ventana y sigue en marcha desde el icono junto al reloj.</p></li>
+      <li><h3>Cancelar desde el icono</h3><p>Clic derecho y pulsa "No apagar el PC".</p></li>
+      <li><h3>Aviso en el último minuto</h3><p>Puedes cancelar o darte 10 minutos más.</p></li>
+    </ul>
+    <p class="note">Si Windows muestra "Windows protegió su PC", pulsa Más información y luego Ejecutar de todas formas. Sale porque la app no tiene una firma de pago.</p>
+  </div>
+</section>
+</main>
+</body>
+</html>

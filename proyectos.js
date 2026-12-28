@@ -12,5 +12,14 @@ const PROYECTOS = [
     logo: "soundboard/logo.png",
     colores: ["#38bdf8", "#f472b6", "#34d399", "#fbbf24", "#a78bfa", "#fb923c"],
     descarga: "https://github.com/Jmcanogar/app-claude/releases/download/soundboard/Instalar-Soundboard.exe"
+  },
+  {
+    nombre: "Apagado programado",
+    frase: "Elige una hora en el reloj y tu PC se apaga, se reinicia o se suspende solo.",
+    detalles: ["Windows", "Gratis", "2026"],
+    carpeta: "apagado-programado/index.html",
+    logo: "apagado-programado/logo.png",
+    colores: ["#60a5fa", "#38bdf8", "#818cf8"],
+    descarga: "https://github.com/Jmcanogar/app-claude/releases/download/apagado-programado/Apagado-programado.exe"
   }
 ];
