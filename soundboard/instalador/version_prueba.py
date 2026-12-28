@@ -36,6 +36,18 @@ sub(b/"prueba/src/app.py", [('"SoundboardMemesDiscord"', '"SoundboardMemesPrueba
             copia.save(DATA/"copia.zip", SOUNDS, app.files, copia.settings_of(app.cfg, app.files, STOP))
             app._apply_copy(*copia.load(DATA/"copia.zip", DATA/"copia", audio.EXTENSIONS, STOP, KEY_NAMES))
         intenta(copia_entera)
+        intenta(app._toggle_custom)
+        for tema in temas.PRESETS: intenta(lambda: app._pick_theme(tema))
+        intenta(lambda: app._edit_theme(background="foto", photo=None))
+        def con_foto():
+            PHOTOS.mkdir(exist_ok=True)
+            shutil.copy(HERE/"icono.png", PHOTOS/"0123456789abcdef.png")
+            app._edit_theme(photo="0123456789abcdef.png")
+            for tema in (app.theme, *temas.PRESETS.values()):  # con la ventana oculta la app no lo prepara
+                foto = fondo.picture(tema, PHOTOS, 300, 200)
+                assert tema["background"] == "liso" or foto.width() == 300, "el fondo no se ve"
+        intenta(con_foto)
+        intenta(app._close_custom)
         intenta(lambda: app._open_trim(app.files[0]))
         intenta(app._close_trim)
         intenta(lambda: app._set_trim(app.files[0], [0.2, 0.7]))
