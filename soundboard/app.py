@@ -449,13 +449,23 @@ class App(ctk.CTk):
         knobs = ctk.CTkFrame(mic, fg_color="transparent")
         knobs.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(10, 0))
         knobs.grid_columnconfigure((0, 1), weight=1, uniform="k")
-        self.mic_label = ctk.CTkLabel(knobs, text="", text_color=MUTED, font=small, height=20)
+        volume = ctk.CTkFrame(knobs, fg_color="transparent")
+        volume.grid(row=0, column=0, sticky="ew", padx=(0, 10))
+        volume.grid_columnconfigure(0, weight=1)
+        self.mic_label = ctk.CTkLabel(volume, text="Volumen del micro", text_color=MUTED, font=small, height=20)
         Tip(self.mic_label, "100 % es tu voz normal, en el centro. A la derecha sube hasta 1000 %: suena muy fuerte "
                             "y distorsionada.")
         self.mic_label.grid(row=0, column=0, sticky="w")
-        self._slider(knobs, 0, 2, to_position(self.cfg["mic_gain"]), GREEN,
-                     lambda v: self._mic_volume(to_volume(v))).grid(row=1, column=0, sticky="ew", padx=(0, 10))
+        self.mic_entry = self._number(volume, GREEN, 1000, lambda value: (
+            slider.set(to_position(value)), self._mic_volume(value)), self.focus_set)
+        self.mic_entry.configure(height=24)
+        self.mic_entry.grid(row=0, column=1)
+        ctk.CTkLabel(volume, text="%", text_color=MUTED, font=small, height=20).grid(row=0, column=2, padx=(4, 0))
+        slider = self._slider(knobs, 0, 2, to_position(self.cfg["mic_gain"]), GREEN, lambda position: (
+            self._mic_volume(to_volume(position)), self.mic_entry.show(to_volume(position))))
+        slider.grid(row=1, column=0, sticky="ew", padx=(0, 10))
         self._mic_volume(self.cfg["mic_gain"])
+        self.mic_entry.show(self.cfg["mic_gain"])
         self.gate_label = ctk.CTkLabel(knobs, text="", text_color=MUTED, font=small, height=20)
         Tip(self.gate_label, "Corta el micro cuando no hablas. Más a la derecha corta más; si se come tu voz, "
                              "bájalo hacia la izquierda.")
@@ -1603,8 +1613,7 @@ class App(ctk.CTk):
 
     def _mic_volume(self, value):
         self._gain("mic_gain", value)
-        self.mic_label.configure(text=f"Volumen del micro: {round(value * 100)} %",
-                                 text_color=YELLOW if value > 2 else MUTED)
+        self.mic_label.configure(text_color=YELLOW if value > 2 else MUTED)
 
     def _gate(self, value):
         self._gain("gate", value)
