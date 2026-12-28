@@ -1,0 +1,12 @@
+# datos de cada persona
+sonidos/
+config*.json
+
+# se crean solos
+.venv/
+__pycache__/
+instalador/trabajo/
+instalador/herramientas/
+
+# se descarga desde Releases
+Instalar Soundboard.exe

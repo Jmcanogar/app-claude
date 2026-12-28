@@ -1,0 +1,34 @@
+# Soundboard para Discord
+
+App de Windows para poner sonidos por el micro y que se oigan en Discord.
+
+## Instalar
+
+1. Entra en **Releases** (a la derecha de esta página) y descarga el instalador `.exe`.
+2. Ábrelo. Si sale "Windows protegió su PC", pulsa **Más información > Ejecutar de todas formas**.
+3. La app se abre con una guía de 3 pasos para conectarla con Discord. Usa [VB-CABLE](https://vb-audio.com/Cable/), un micro virtual gratis que la app descarga de su web oficial.
+
+Hace falta Windows 10 u 11 de 64 bits. La app viene sin sonidos: se añaden con **Añadir sonidos**.
+
+## Qué hace
+
+- Atajos de teclado y botones del ratón para cada sonido, y uno para pararlos todos.
+- Volumen por sonido, y volumen aparte para ti y para tus amigos.
+- Apartados para ordenar los sonidos.
+- Filtro de ruido del micro.
+- Sigue funcionando en segundo plano, junto al reloj.
+
+## Archivos
+
+| Archivo | Qué es |
+|---|---|
+| `app.py` | La ventana y los atajos |
+| `audio.py` | Mezcla del micro y los sonidos |
+| `salida.py` | Salida de sonido que no se cuela al compartir pantalla |
+| `bandeja.py` | Icono junto al reloj |
+| `vbcable.py` | Instalación guiada de VB-CABLE |
+| `instalador/` | Lo que crea y prueba el instalador |
+
+Para abrirla desde el código hace falta Python 3.11 y ejecutar `Abrir soundboard.bat`.
+
+El filtro de ruido es [RNNoise](https://github.com/xiph/rnnoise); su licencia está en `rnnoise-LICENSE.txt`.

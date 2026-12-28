@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mis proyectos</title>
+<meta name="description" content="Las apps que he hecho con Claude, para ver y descargar.">
+<style>
+:root { --bg: #0c0e15; --panel: #141722; --card: #1e2231; --line: #2a3044; --text: #eceef6; --muted: #a3abc2; --cyan: #22d3ee; --dark: #0a0c12; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 17px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; border-radius: 6px; }
+.wrap { width: min(1120px, 100% - 40px); margin-inline: auto; }
+h1, h2 { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-weight: 700; letter-spacing: -.025em; line-height: 1.08; text-wrap: balance; }
+h1 { font-size: clamp(2.7rem, 7vw, 5rem); }
+.intro { padding: 88px 0 56px; }
+.intro p { color: var(--muted); font-size: 1.15rem; margin-top: 16px; max-width: 34em; }
+
+.list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px; padding-bottom: 104px; }
+.project { position: relative; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; transition: border-color .15s; }
+.project:hover { border-color: color-mix(in srgb, var(--c) 60%, var(--line)); }
+.project:first-child { grid-column: 1 / -1; display: grid; grid-template-columns: 1.15fr 1fr; }
+.art { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 8px; min-height: 220px; background: var(--dark); }
+.project:first-child .art { min-height: 400px; }
+.art i { border-radius: 10px; background: color-mix(in srgb, var(--t) var(--a), var(--panel)); transition: background .25s; }
+.project:hover .art i { background: color-mix(in srgb, var(--t) calc(var(--a) + 14%), var(--panel)); }
+.logo { position: absolute; inset: 0; margin: auto; width: 128px; height: 128px; display: grid; place-items: center; border-radius: 30px; background: var(--dark); font-size: 3.4rem; font-weight: 700; color: var(--c); }
+.logo img { width: 88px; height: 88px; }
+.info { display: flex; flex-direction: column; justify-content: center; padding: 32px; flex: 1; }
+.project:first-child .info { padding: 48px; }
+h2 { font-size: 1.7rem; }
+.project:first-child h2 { font-size: clamp(2rem, 3.6vw, 2.8rem); }
+h2 a { color: inherit; text-decoration: none; }
+h2 a::after { content: ""; position: absolute; inset: 0; border-radius: 22px; }
+h2 a:focus-visible { outline: none; }
+h2 a:focus-visible::after { outline: 3px solid var(--cyan); outline-offset: -3px; }
+.info p { color: var(--muted); margin: 12px 0 18px; max-width: 44ch; }
+.info ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; color: var(--muted); font-size: .93rem; }
+.links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.links > * { padding: 11px 20px; border-radius: 11px; font-weight: 600; text-decoration: none; }
+.see { background: var(--c); color: var(--dark); }
+.get { position: relative; z-index: 1; background: var(--card); color: var(--text); }
+.get:hover { background: var(--line); }
+
+@media (max-width: 800px) {
+  .intro { padding: 56px 0 36px; }
+  .list { padding-bottom: 64px; }
+  .list, .project:first-child { grid-template-columns: 1fr; }
+  .project:first-child .art { min-height: 230px; }
+  .info, .project:first-child .info { padding: 26px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="intro">
+    <h1>Mis proyectos</h1>
+    <p>Apps que he hecho con Claude. Entra en cada una para ver cómo funciona o descárgala directamente.</p>
+  </div>
+  <div class="list"></div>
+</main>
+<script src="proyectos.js"></script>
+<script>
+const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+for (const p of PROYECTOS) {
+  const colors = p.colores?.length ? p.colores : ["#22d3ee"], card = make("article", "project");
+  card.style.setProperty("--c", colors[0]);
+
+  const art = make("div", "art"); art.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 30; i++) {
+    const tile = make("i"), row = i / 6 | 0;
+    tile.style.setProperty("--t", colors[(i + row * 2) % colors.length]);
+    tile.style.setProperty("--a", [16, 38, 24, 52, 12, 30, 44][(i * 5 + row) % 7] + "%");
+    art.append(tile);
+  }
+  const logo = make("div", "logo", p.logo ? "" : p.nombre[0].toUpperCase());
+  if (p.logo) { const img = make("img"); img.src = p.logo; img.alt = ""; logo.append(img); }
+  art.append(logo);
+
+  const info = make("div", "info"), title = make("h2"), link = make("a", "", p.nombre);
+  link.href = p.carpeta; title.append(link);
+  const facts = make("ul"); for (const d of p.detalles ?? []) facts.append(make("li", "", d));
+  const links = make("div", "links"), see = make("span", "see", "Ver proyecto");
+  see.setAttribute("aria-hidden", "true"); links.append(see);
+  if (p.descarga) { const get = make("a", "get", "Descargar"); get.href = p.descarga; get.setAttribute("aria-label", "Descargar " + p.nombre); links.append(get); }
+  info.append(title, make("p", "", p.frase), facts, links);
+  card.append(art, info);
+  document.querySelector(".list").append(card);
+}
+</script>
+</body>
+</html>
