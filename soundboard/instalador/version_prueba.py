@@ -7,6 +7,7 @@ def sub(p, pairs):
         assert s.count(a) == 1, a; s = s.replace(a, c)
     p.write_text(s, encoding="utf-8")
 sub(b/"prueba/src/bandeja.py", [('CLASS_NAME = "SoundboardBandeja"', 'CLASS_NAME = "SoundboardBandejaPrueba"')])
+sub(b/"prueba/src/arranque.py", [('NAME = "Soundboard"', 'NAME = "Soundboard Prueba"')])
 web = (b/"prueba/web"); (web/"version.json").unlink(missing_ok=True)
 sub(b/"prueba/src/actualizar.py", [('"https://github.com/Jmcanogar/app-claude/releases/download/soundboard/"', repr(web.resolve().as_uri() + "/"))])
 sub(b/"prueba/src/app.py", [('"SoundboardMemesDiscord"', '"SoundboardMemesPrueba"'), ('/ "Soundboard" if', '/ "SoundboardPrueba" if'),
@@ -36,6 +37,11 @@ sub(b/"prueba/src/app.py", [('"SoundboardMemesDiscord"', '"SoundboardMemesPrueba
             copia.save(DATA/"copia.zip", SOUNDS, app.files, copia.settings_of(app.cfg, app.files, STOP))
             app._apply_copy(*copia.load(DATA/"copia.zip", DATA/"copia", audio.EXTENSIONS, STOP, KEY_NAMES))
         intenta(copia_entera)
+        def con_windows():
+            for on in (False, True):  # queda puesto: al desinstalar tiene que quitarse
+                arranque.switch(on)
+                assert arranque.enabled() == on, "abrir con Windows"
+        intenta(con_windows)
         intenta(app._toggle_custom)
         for tema in temas.PRESETS: intenta(lambda: app._pick_theme(tema))
         intenta(lambda: app._edit_theme(background="foto", photo=None))

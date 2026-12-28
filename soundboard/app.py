@@ -23,6 +23,7 @@ import customtkinter as ctk
 import sounddevice as sd
 
 import actualizar
+import arranque
 import audio
 import bandeja
 import copia
@@ -285,7 +286,7 @@ class App(ctk.CTk):
         SOUNDS.mkdir(parents=True, exist_ok=True)
         self.cfg = {"keys": {}, "mic": None, "cable": None, "phones": None,
                     "mic_gain": 1.0, "friends_gain": 0.3, "phones_gain": 0.4, "gate": -42.0,
-                    "voice_only": True, "volumes": {}, "tray_told": False,
+                    "voice_only": True, "volumes": {}, "tray_told": False, "background": True,
                     "sections": [], "section_of": {}, "order": [], "size": None, "panel": True,
                     "guide": None, "windows_audio": None, "trims": {}, "theme": temas.DEFAULT, "themes": {}}
         try:
@@ -345,7 +346,7 @@ class App(ctk.CTk):
         self.tray = bandeja.Tray(HERE / "icono.ico", lambda: self.actions.put(self._show),
                                  self.engine.stop_all, lambda: self.actions.put(self._quit))
         tray_ok = self.tray.start()
-        self.protocol("WM_DELETE_WINDOW", self._hide if tray_ok else self._quit)
+        self.protocol("WM_DELETE_WINDOW", self._close)
         if hidden and tray_ok:
             self.withdraw()
         else:
@@ -539,6 +540,19 @@ class App(ctk.CTk):
         phones = self._device_card(panel, "phones", "Tus cascos", PADS[1])
         phones.master.grid(row=1, column=1, sticky="nsew", padx=(6, 0), pady=(12, 0))
         self._phones_volume(phones, PADS[1])
+        window = ctk.CTkFrame(panel, fg_color=PANEL, corner_radius=12, border_width=1, border_color=CARD)
+        window.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(12, 0))
+        window.grid_columnconfigure((0, 1), weight=1, uniform="w")
+        self.start_switch = self._switch(window, "Abrir al encender el PC", self._start_with_pc)
+        self.start_switch.grid(row=0, column=0, sticky="w", padx=(16, 0), pady=10)
+        Tip(self.start_switch, "Se abre sola y escondida, junto al reloj, para que tus teclas funcionen desde el principio.")
+        self.back_switch = self._switch(window, "Seguir abierta al cerrar la ventana", self._keep_open)
+        self.back_switch.grid(row=0, column=1, sticky="w", padx=(22, 0), pady=10)
+        Tip(self.back_switch, "Encendido: con la X se queda junto al reloj y tus teclas siguen funcionando. "
+                              "Apagado: con la X se cierra del todo.")
+        if self.cfg["background"]:
+            self.back_switch.select()
+        self._show_start()
         Tip(self.menus["cable"], "Déjalo en CABLE Input. En Discord, elige como micro CABLE Output.")
         self._show_panel()
 
@@ -1188,8 +1202,38 @@ class App(ctk.CTk):
         """Se puede llamar desde cualquier hilo."""
         self.ui_queue.put((text, color or MUTED))
 
+    def _show_start(self):
+        """También se puede cambiar desde Windows: se mira cómo está."""
+        if arranque.enabled():
+            self.start_switch.select()
+        else:
+            self.start_switch.deselect()
+
+    def _start_with_pc(self):
+        on = bool(self.start_switch.get())
+        try:
+            arranque.switch(on)
+        except OSError:
+            self.say("Windows no deja cambiarlo", YELLOW)
+        else:
+            self.say("Se abrirá sola al encender el PC" if on else "Ya no se abrirá al encender el PC", GREEN)
+        self._show_start()
+
+    def _keep_open(self):
+        self.cfg["background"] = on = bool(self.back_switch.get())
+        self._save()
+        self.say("Al cerrar la ventana seguirá junto al reloj" if on else
+                 "Al cerrar la ventana se cerrará del todo: tampoco irán tus teclas ni tu micro", GREEN if on else YELLOW)
+
+    def _close(self):
+        """La X de la ventana."""
+        if self.cfg["background"] and self.tray.ok:
+            self._hide()
+        else:
+            self._quit()
+
     def _hide(self):
-        """La X esconde la ventana: el micro y las teclas siguen funcionando."""
+        """Esconde la ventana: el micro y las teclas siguen funcionando."""
         self._end_capture()
         self._close_volume()
         self._close_trim()
@@ -1203,6 +1247,7 @@ class App(ctk.CTk):
 
     def _show(self):
         self.deiconify()
+        self._show_start()
         self._photo_soon()
         self.lift()
         self.focus_force()

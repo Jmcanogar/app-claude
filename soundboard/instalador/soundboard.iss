@@ -59,6 +59,9 @@ Source: "..\config.json"; DestDir: "{userappdata}\{#Datos}"; Flags: onlyifdoesnt
 [Icons]
 Name: "{autoprograms}\{#Nombre}"; Filename: "{app}\Soundboard.exe"; AppUserModelID: "Soundboard.Memes.Discord"
 Name: "{autodesktop}\{#Nombre}"; Filename: "{app}\Soundboard.exe"; AppUserModelID: "Soundboard.Memes.Discord"; Tasks: escritorio
+[Registry]
+; lo escribe la app si se elige abrirla con Windows; aquí solo se quita al desinstalar
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "{#Nombre}"; Flags: uninsdeletevalue
 [Run]
 Filename: "{app}\TUTORIAL.html"; Description: "Ver el tutorial completo"; Flags: postinstall shellexec nowait skipifsilent unchecked
 Filename: "{app}\Soundboard.exe"; Description: "{cm:LaunchProgram,{#Nombre}}"; Flags: postinstall nowait skipifsilent

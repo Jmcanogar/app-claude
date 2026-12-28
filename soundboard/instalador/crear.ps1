@@ -2,7 +2,7 @@
 param([string]$Origen = (Split-Path $PSScriptRoot))
 $ErrorActionPreference = 'Stop'; $inicio = Get-Date
 $aqui = $PSScriptRoot; $app = Split-Path $aqui; $t = "$aqui\trabajo"; $py = "$aqui\herramientas\python\Scripts\python.exe"
-$archivos = 'app.py','audio.py','salida.py','bandeja.py','vbcable.py','copia.py','actualizar.py','temas.py','fondo.py','tablero.py','personalizar.py','TUTORIAL.html','icono.ico','icono.png','rnnoise.dll','rnnoise-LICENSE.txt'
+$archivos = 'app.py','audio.py','salida.py','bandeja.py','vbcable.py','copia.py','actualizar.py','temas.py','fondo.py','tablero.py','personalizar.py','arranque.py','TUTORIAL.html','icono.ico','icono.png','rnnoise.dll','rnnoise-LICENSE.txt'
 $numero = 1; if (Test-Path "$aqui\version.txt") { $numero = [int](Get-Content "$aqui\version.txt") + 1 }
 $version = "1.$numero.0"; Write-Output "Creando la versión $version..."
 # módulos de Python que la app no usa; quitarlos baja mucho el tamaño
@@ -38,7 +38,7 @@ $ps = @(foreach ($o in '','/DPrueba') { Lanza "$aqui\herramientas\inno\ISCC.exe"
 $piezas = & $py "$aqui\piezas.py" "$t\final\dist\Soundboard"; if (($piezas -join ' ') -notmatch 'faltan: ninguna') { throw "Faltan piezas: $piezas" }
 Espera $ps 90 'Crear el instalador'
 Write-Output 'Probándolo...'
-$n = [char]0xF1; $raiz = "$t\Jos$([char]0xE9) Nu${n}ez"; $donde = "$raiz\Mi app"; $antes = $env:APPDATA; $lnk = [Environment]::GetFolderPath('Desktop') + '\Soundboard Prueba.lnk'
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; $n = [char]0xF1; $raiz = "$t\Jos$([char]0xE9) Nu${n}ez"; $donde = "$raiz\Mi app"; $antes = $env:APPDATA; $lnk = [Environment]::GetFolderPath('Desktop') + '\Soundboard Prueba.lnk'
 try {
   $env:APPDATA = "$raiz\Datos"; $datos = "$env:APPDATA\SoundboardPrueba"; New-Item -ItemType Directory -Force "$datos\sonidos" | Out-Null
   Remove-Item "$datos\informe.json" -ErrorAction SilentlyContinue
@@ -65,12 +65,14 @@ try {
   if (-not (Test-Path "$datos\informe.json")) { throw 'La app no se actualiza sola' }
   $r = Get-Content "$datos\informe.json" -Raw -Encoding UTF8 | ConvertFrom-Json
   if ((Get-Process -Id $vieja.Id -ErrorAction SilentlyContinue) -or -not $r.actualizada -or @($r.fallos).Count) { throw "Algo falla al actualizarse sola: $($r | ConvertTo-Json -Compress)" }
+  if ((Get-Item $run).GetValue('Soundboard Prueba') -ne "`"$donde\Soundboard.exe`" --oculta") { throw 'No queda puesta para abrirse con Windows' }
   Write-Output '  bien: actualizarse sola y volver a abrirse'
   Espera @(Lanza "$donde\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART') 60 'Desinstalar'; Start-Sleep 2
   if ((Test-Path "$donde\Soundboard.exe") -or (Test-Path $lnk)) { throw 'La desinstalación deja restos' }
   if (-not (Get-ChildItem "$datos\sonidos")) { throw 'La desinstalación ha borrado los sonidos' }
+  if ((Get-Item $run).GetValue('Soundboard Prueba')) { throw 'Al desinstalar sigue abriéndose con Windows' }
   Write-Output '  bien: desinstalar sin perder los sonidos'
-} finally { $env:APPDATA = $antes }
+} finally { $env:APPDATA = $antes; Remove-ItemProperty $run 'Soundboard Prueba' -ErrorAction SilentlyContinue }
 Copy-Item "$t\final\out\Instalar Soundboard.exe" $app -Force; Set-Content "$aqui\version.txt" $numero
 # lo que mira la app para saber si hay versión nueva; se publica en GitHub después del instalador
 [IO.File]::WriteAllText("$aqui\version.json", (@{ numero = $numero; sha256 = (Get-FileHash "$app\Instalar Soundboard.exe").Hash.ToLower() } | ConvertTo-Json))

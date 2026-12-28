@@ -20,7 +20,7 @@ Hace falta Windows 10 u 11 de 64 bits. La app viene sin sonidos: se añaden con 
 - Copia de todo en un archivo, para llevarlo a otro PC.
 - Avisa de las versiones nuevas y se actualiza con un clic. Para eso consulta esta página de GitHub al abrirse y cada 4 horas.
 - Filtro de ruido del micro.
-- Sigue funcionando en segundo plano, junto al reloj.
+- Sigue funcionando en segundo plano, junto al reloj, y puede abrirse al encender el PC. Las dos cosas se eligen en la app.
 
 ## Archivos
 
@@ -29,7 +29,7 @@ Hace falta Windows 10 u 11 de 64 bits. La app viene sin sonidos: se añaden con 
 | `app.py` | La ventana y los atajos |
 | `audio.py` | Mezcla del micro y los sonidos |
 | `salida.py` | Salida de sonido que no se cuela al compartir pantalla |
-| `bandeja.py` | Icono junto al reloj |
+| `bandeja.py`, `arranque.py` | Icono junto al reloj y abrirse con Windows |
 | `tablero.py` | Los sonidos, dibujados sobre el fondo |
 | `personalizar.py`, `temas.py`, `fondo.py` | Temas, colores y fondos |
 | `copia.py` | Guardar y cargar una copia de todo |
