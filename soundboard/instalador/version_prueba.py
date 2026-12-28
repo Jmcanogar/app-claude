@@ -27,7 +27,7 @@ sub(b/"prueba/src/app.py", [('"SoundboardMemesDiscord"', '"SoundboardMemesPrueba
             dialogo._cancel_event()
         app.after(300, lambda: intenta(cuadro))
         intenta(lambda: app._ask_text("Prueba", "Prueba", "x", 10))
-        for accion in (lambda: app._open_view("config"), lambda: app._open_view("sonidos"), lambda: app._sound_menu(Raton, app.files[0]), app._close_menu,
+        for accion in (lambda: app._open_view("config"), lambda: (HERE.parent/"TUTORIAL.html").stat(), lambda: app._open_view("sonidos"), lambda: app._sound_menu(Raton, app.files[0]), app._close_menu,
                        lambda: app._toggle_volume(app.files[0], PADS[0], app.key_buttons[app.files[0]]), app._close_volume,
                        lambda: app._reorder(app.files[0], app.files[1]), app._scan_folder, downloads_folder, app.refresh_devices):
             intenta(accion)

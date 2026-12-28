@@ -6,7 +6,7 @@ import customtkinter as ctk
 
 import fondo
 
-CARD_HEIGHT, PAD_HEIGHT, CHIP_HEIGHT, VOLUME_WIDTH, GAP, INSET = 124, 78, 28, 62, 12, 6
+CARD_HEIGHT, CHIP_HEIGHT, VOLUME_WIDTH, GAP, INSET, ICON = 104, 28, 64, 12, 12, 38
 
 
 class Part:
@@ -20,6 +20,8 @@ class Part:
         self.look = {"text": "", "fg_color": None, "text_color": None, "border_color": None}
         self.x = self.y = self.w = self.h = 0
         self.binds = []
+        self.solid = False  # que no se transparente con foto de fondo
+        self.text_at = None  # dónde va el texto dentro del trozo; None es en el centro
         self.hover, self.over = None, False  # color con el ratón encima
         self.shape = self.canvas.create_image(0, 0, anchor="nw", tags=self.tag)
         self.label = self.canvas.create_text(0, 0, font=font, anchor=anchor, tags=self.tag)
@@ -42,18 +44,16 @@ class Part:
         look = self.look
         fill = self.hover if self.over and self.hover else look["fg_color"]
         if fill:
-            image = self.board.shape(self.w, self.h, self.radius, fill, look["border_color"])
+            image = self.board.shape(self.w, self.h, self.radius, fill, look["border_color"], self.solid)
             self.canvas.itemconfigure(self.shape, image=image)
             self.image = image  # sin guardarla, desaparece
             self.canvas.coords(self.shape, self.x, self.y)
         else:
             self.canvas.itemconfigure(self.shape, image="")
-        middle = self.y + self.h / 2
-        x = self.x + self.w if self.anchor == "e" else self.x + self.w / 2
-        self.canvas.coords(self.label, x, middle)
-        text = look["text"]
-        if self.anchor == "center":
-            text = self.board.fit(text, self.font, self.w - self.board.px(12))
+        dx, dy = self.text_at or (self.w / 2 if self.anchor == "center" else 0, self.h / 2)
+        self.canvas.coords(self.label, self.x + dx, self.y + dy)
+        room = self.w - (dx if self.anchor == "w" else 0) - self.board.px(10 if self.radius else 0)
+        text = self.board.fit(look["text"], self.font, room)
         self.canvas.itemconfigure(self.label, text=text, fill=look["text_color"] or "")
 
     def bind(self, event, action, add=None):
@@ -92,20 +92,22 @@ class Card:
     def __init__(self, board, name):
         fonts = board.fonts
         self.name = name
-        self.body = Part(board, fonts["small"], 12)
-        self.pad = Part(board, fonts["title"], 9)
-        self.time = Part(board, fonts["small"], anchor="e")
-        self.key = Part(board, fonts["small"], 7)
-        self.volume = Part(board, fonts["small"], 7)
+        self.pad = Part(board, fonts["title"], 14, anchor="w")
+        self.icon = Part(board, fonts["icon"], ICON / 2)
+        self.icon.solid = True
+        self.time = Part(board, fonts["small"], anchor="w")
+        self.key = Part(board, fonts["small"], 8)
+        self.volume = Part(board, fonts["small"], 8)
+        self.parts = (self.pad, self.icon, self.time, self.key, self.volume)
         self.bar = board.canvas.create_rectangle(0, 0, 0, 0, width=0, state="hidden", tags=self.pad.tag)
 
 
 class Board(tk.Frame):
-    def __init__(self, parent, bg, bar, bar_hover, scale, font, bold):
+    def __init__(self, parent, bg, bar, bar_hover, scale, font, bold, icons):
         super().__init__(parent, bg=bg)
         self.scale = scale
         self.fonts = {name: tkfont.Font(self, family=family, size=-self.px(size)) for name, family, size in (
-            ("title", bold, 15), ("small", font, 12), ("note", font, 16))}
+            ("title", bold, 15), ("small", font, 12), ("icon", icons, 15), ("note", font, 16))}
         self.canvas = tk.Canvas(self, bg=bg, highlightthickness=0, bd=0, yscrollincrement=1)
         self.scrollbar = ctk.CTkScrollbar(self, fg_color="transparent", bg_color=bg, button_color=bar,
                                           button_hover_color=bar_hover, command=self._scrolled, width=14)
@@ -124,7 +126,7 @@ class Board(tk.Frame):
 
     def clear(self):
         for card in self.cards.values():
-            for part in (card.body, card.pad, card.time, card.key, card.volume):
+            for part in card.parts:
                 self.canvas.delete(part.tag)
                 for event, command in part.binds:
                     self.canvas.tk.call(str(self.canvas), "bind", part.tag, event, "")
@@ -136,12 +138,12 @@ class Board(tk.Frame):
         card = self.cards[name] = Card(self, name)
         return card
 
-    def shape(self, w, h, radius, fill, border):
-        key = (w, h, radius, fill, border)
+    def shape(self, w, h, radius, fill, border, solid=False):
+        key = (w, h, radius, fill, border, solid)
         if key not in self.shapes:
             if len(self.shapes) > 150:
                 self.shapes = {}
-            self.shapes[key] = fondo.rounded(w, h, self.px(radius), fill, border, 1 - self.glass)
+            self.shapes[key] = fondo.rounded(w, h, self.px(radius), fill, border, 1 if solid else 1 - self.glass)
         return self.shapes[key]
 
     def fit(self, text, font, width):
@@ -162,18 +164,19 @@ class Board(tk.Frame):
         width = self.canvas.winfo_width() - px(10)  # sitio para la barra
         if width < 50:
             return
-        self.columns = max(2, int(width / self.scale // 200))
+        self.columns = max(2, int(width / self.scale // 215))
         self.shapes = {}
         cell = width / self.columns
         for i, card in enumerate(self.cards.values()):
             x, y = (i % self.columns) * cell + px(GAP / 2), i // self.columns * px(CARD_HEIGHT + GAP)
             w = int(cell - px(GAP))
-            inner, top = w - 2 * px(INSET), y + px(INSET)
-            card.body.place(x, y, w, px(CARD_HEIGHT))
-            card.pad.place(x + px(INSET), top, inner, px(PAD_HEIGHT))
-            card.time.place(x + px(INSET), top + px(PAD_HEIGHT - 23), inner - px(12), px(18))
-            low = top + px(PAD_HEIGHT + INSET)
-            card.key.place(x + px(INSET), low, inner - px(VOLUME_WIDTH + 4), px(CHIP_HEIGHT))
+            inner, words = w - 2 * px(INSET), px(INSET + ICON + 10)
+            card.pad.text_at = (words, px(INSET + 11))
+            card.pad.place(x, y, w, px(CARD_HEIGHT))
+            card.icon.place(x + px(INSET), y + px(INSET), px(ICON), px(ICON))
+            card.time.place(x + words, y + px(INSET + 20), w - words - px(INSET), px(18))
+            low = y + px(CARD_HEIGHT - INSET - CHIP_HEIGHT)
+            card.key.place(x + px(INSET), low, inner - px(VOLUME_WIDTH + 6), px(CHIP_HEIGHT))
             card.volume.place(x + px(INSET) + inner - px(VOLUME_WIDTH), low, px(VOLUME_WIDTH), px(CHIP_HEIGHT))
         rows = -(-len(self.cards) // self.columns)
         self.height = rows * px(CARD_HEIGHT + GAP)
@@ -205,7 +208,7 @@ class Board(tk.Frame):
         self.shapes = {}
         self.canvas.itemconfigure(self.photo_item, image=photo or "")
         for card in self.cards.values():
-            for part in (card.body, card.pad, card.key, card.volume):
+            for part in card.parts:
                 part.draw()
         self.place_photo()
 
@@ -227,11 +230,10 @@ class Board(tk.Frame):
         if done is None:
             self.canvas.itemconfigure(card.bar, state="hidden")
             return
-        box = self.canvas.bbox(card.time.label) or (0, 0, 0, 0)
         pad = card.pad
-        full = pad.w - px(34) - (box[2] - box[0])
-        top = pad.y + pad.h - px(15)
-        self.canvas.coords(card.bar, pad.x + px(12), top, pad.x + px(12) + max(1, full * min(1, done)), top + max(2, px(4)))
+        left, top = pad.x + px(INSET), pad.y + px(INSET + ICON + 5)
+        full = pad.w - 2 * px(INSET)
+        self.canvas.coords(card.bar, left, top, left + max(1, full * min(1, done)), top + max(2, px(3)))
         self.canvas.itemconfigure(card.bar, state="normal", fill=color)
         self.canvas.tag_raise(card.bar)
 
