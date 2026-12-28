@@ -23,7 +23,7 @@ Hace falta Windows 10 u 11 de 64 bits. La app viene sin sonidos: se añaden con 
 - Copia de todo en un archivo, para llevarlo a otro PC.
 - Avisa de las versiones nuevas y se actualiza con un clic. Para eso consulta esta página de GitHub al arrancar.
 - Botón que comprueba por qué no se oyen los sonidos, y aviso si Discord usa otro micro.
-- Filtro de ruido del micro.
+- Filtro de ruido del micro, que deja pasar gritos y voces raras.
 - Sigue funcionando en segundo plano, junto al reloj, y puede abrirse al encender el PC. Las dos cosas se eligen en la app.
 
 ## Archivos

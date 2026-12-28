@@ -24,6 +24,14 @@ GATE_OFF = -70             # dB: con el filtro al mínimo, el micro no se corta 
 GATE_DELAY = 3             # bloques de adelanto, para no comerse el inicio de las palabras
 VOICE_MIN = 0.5            # probabilidad de voz (RNNoise) a partir de la que se abre
 GATE_HOLD = 30             # bloques (300 ms) que sigue abierto al callarte
+SHOUT_BLOCKS = 12          # un grito o una voz rara dura: se mira en 120 ms; una tecla, mucho menos
+SHOUT_FULL = 9             # cuántos de esos bloques tienen que sonar fuerte
+SHOUT_TONE = 4             # con un tono claro, como el de la voz, bastan 40 ms
+SHOUT_OVER = 6             # dB por encima del filtro de ruido
+SHOUT_HOLD = 15            # bloques que sigue pasando al acabar
+SHOUT_LOST = 0.4           # si de la voz queda menos de esto, RNNoise la está borrando
+STEADY = 800               # bloques (8 s): lo que suena igual todo ese rato es ruido, como una aspiradora
+CLEAN_DELAY = 960          # muestras que RNNoise retrasa la voz
 MAX_COPIES = 40            # del mismo sonido a la vez
 FADE = 1920                # 40 ms
 LIMIT = 0.9                # tope de los sonidos juntos
@@ -148,6 +156,16 @@ def device_signature():
     return tuple(found)
 
 
+def has_tone(wave):
+    """Si se repite igual entre 100 y 1500 veces por segundo, como la voz. wave: 20 ms a 12 kHz."""
+    half = len(wave) // 2
+    last = wave[half:]
+    past = np.lib.stride_tricks.sliding_window_view(wave[:-8], half)  # lo mismo, de 8 a 120 muestras antes
+    match = past @ last
+    size = np.sqrt((past ** 2).sum(axis=1) * float(last @ last)) + 1e-9
+    return float((match / size).max()) > 0.85
+
+
 class Denoiser:
     """RNNoise: red neuronal que deja la voz y borra teclado, ventilador, etc."""
 
@@ -267,6 +285,7 @@ class Engine:
         self.gate_amount = 0.0
         self.gate_delay = deque()
         self.voice_only = True
+        self._forget_mic()
         try:
             self.denoiser = Denoiser()
         except Exception:
@@ -284,12 +303,66 @@ class Engine:
         self.mic_buf = np.zeros(0, dtype=np.float32)
         self.mic_primed = False
 
+    def _forget_mic(self):
+        self.raw = np.zeros(CLEAN_DELAY, dtype=np.float32)  # el micro sin limpiar, a la par que el limpio
+        self.loudness = deque(maxlen=SHOUT_BLOCKS)
+        self.recent = np.zeros(BLOCK // 2, dtype=np.float32)  # los últimos 20 ms, a 12 kHz
+        self.tones = self.steady = 0  # bloques seguidos con tono y sin golpes
+        self.quietest = deque(maxlen=STEADY // 50)  # el bloque más flojo de cada medio segundo
+        self.floor, self.floor_blocks = 0.0, 0
+        self.shout = 0  # bloques que quedan de dejar pasar el micro tal cual
+        self.shout_amount = 0.0
+        self.before = deque(maxlen=6)  # energía del micro y de lo que deja RNNoise
+        self.after = deque(maxlen=6)
+
     # --- callbacks (hilo de audio) ---
+    def _shouting(self, mono):
+        """Si suena algo fuerte y seguido. RNNoise solo conoce voces normales: borra gritos y voces raras."""
+        level = 20 * np.log10(float(np.sqrt(np.mean(mono ** 2))) + 1e-9)
+        self.loudness.append(level)
+        self.floor, self.floor_blocks = min(self.floor, level), self.floor_blocks + 1
+        if self.floor_blocks == 50:
+            self.quietest.append(self.floor)
+            self.floor, self.floor_blocks = 0.0, 0
+        steady = min(self.quietest) if len(self.quietest) == self.quietest.maxlen else -99
+        enough = max(max(self.gate, -44) + SHOUT_OVER, max(self.loudness) - 12, steady + 10)
+        self.recent = np.concatenate((self.recent[BLOCK // 4:], mono.reshape(-1, 4).mean(axis=1)))
+        if level < enough:
+            self.tones = self.steady = 0
+            return False
+        self.tones = self.tones + 1 if has_tone(self.recent) else 0
+        if self.tones >= SHOUT_TONE:
+            return True
+        power = 10 ** (np.array(self.loudness) / 10)  # teclear muy rápido va a golpes: casi todo está en unos pocos bloques
+        full = sum(old >= enough for old in self.loudness) >= SHOUT_FULL and np.median(power) > 0.5 * power.mean()
+        self.steady = self.steady + 1 if full else 0
+        return self.steady >= 3
+
+    def _clean(self, mono):
+        """Devuelve (bloque sin ruido, probabilidad de voz). Los gritos pasan tal cual."""
+        loud = self._shouting(mono)
+        clean, voice = self.denoiser.process(mono)
+        self.raw = np.concatenate((self.raw, mono))
+        raw, self.raw = self.raw[:BLOCK], self.raw[BLOCK:]
+        self.before.append(float(np.mean(raw ** 2)))
+        self.after.append(float(np.mean(clean ** 2)))
+        if loud and (voice < VOICE_MIN or sum(self.after) < SHOUT_LOST ** 2 * sum(self.before)):
+            self.shout = SHOUT_HOLD
+        elif self.shout:
+            self.shout -= 1
+        shouting = self.shout > 0
+        start = self.shout_amount
+        self.shout_amount = min(1.0, start + 0.5) if shouting else max(0.0, start - 0.1)
+        if start or self.shout_amount:
+            blend = np.linspace(start, self.shout_amount, BLOCK, dtype=np.float32)
+            clean = clean * (1 - blend) + raw * blend
+        return clean, 1.0 if shouting else voice
+
     def _apply_gate(self, mono):
         """Silencia el micro si no hablas y, con voice_only, borra lo que no sea voz."""
         voice = 1.0
         if self.voice_only and self.denoiser and len(mono) == BLOCK:
-            mono, voice = self.denoiser.process(mono)
+            mono, voice = self._clean(mono)
         level = 20 * np.log10(float(np.sqrt(np.mean(mono ** 2))) + 1e-9)
         if voice >= VOICE_MIN and (self.gate <= GATE_OFF or level >= self.gate):
             self.gate_hold = GATE_HOLD
@@ -354,6 +427,7 @@ class Engine:
         self.mic_buf = np.zeros(0, dtype=np.float32)
         self.mic_primed = False
         self.gate_delay.clear()
+        self._forget_mic()
         self.stop_all()
         for player in (self.to_discord, self.to_phones):
             player.tail = np.zeros(0, dtype=np.float32)

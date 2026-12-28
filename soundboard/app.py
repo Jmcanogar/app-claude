@@ -562,7 +562,7 @@ class App(ctk.CTk):
         self.voice_switch = self._switch(switches, "Quitar teclado", lambda: self._gain(
             "voice_only", bool(self.voice_switch.get())))
         self.voice_switch.grid(row=0, column=1, sticky="w", padx=(10, 0))
-        Tip(self.voice_switch, "Borra de tu micro el teclado, el ventilador y otros ruidos. No afecta a los sonidos.")
+        Tip(self.voice_switch, "Borra de tu micro el teclado, el ventilador y otros ruidos. Los gritos y las voces raras sí se oyen.")
         if self.engine.denoiser is None:
             self.voice_switch.configure(state="disabled", text="Quitar teclado: no disponible")
         elif self.cfg["voice_only"]:
