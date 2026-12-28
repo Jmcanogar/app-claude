@@ -47,6 +47,10 @@ sub(b/"prueba/src/app.py", [('"SoundboardMemesDiscord"', '"SoundboardMemesPrueba
             app.update()
             assert len(app.quick.rows) == len(app.files), "faltan sonidos en el menú rápido"
             app._toggle_quick()
+            for sitio in rapido.PLACES:
+                app.cfg["quick_place"] = sitio
+                app._toggle_quick()
+                app._toggle_quick()
             app._open_view("atajos")
             app._use_keys(app.keys_view.ideas)
             assert all(n in app.cfg["keys"] for n in app.files), "atajos recomendados"

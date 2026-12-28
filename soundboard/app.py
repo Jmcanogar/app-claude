@@ -292,6 +292,7 @@ class App(ctk.CTk):
         self.cfg = {"keys": {}, "mic": None, "cable": None, "phones": None,
                     "mic_gain": 1.0, "friends_gain": 0.3, "phones_gain": 0.4, "gate": -42.0,
                     "voice_only": True, "volumes": {}, "tray_told": False, "background": True, "menu_given": False,
+                    "quick_place": "centro", "quick_size": "normal", "quick_spot": None,
                     "sections": [], "section_of": {}, "order": [], "size": None,
                     "guide": None, "windows_audio": None, "trims": {}, "theme": temas.DEFAULT, "themes": {}}
         try:
@@ -558,18 +559,15 @@ class App(ctk.CTk):
         for i, (icon, title, tip, text, command) in enumerate((
                 ("theme", "Temas y colores", "Temas hechos o con los colores que tú quieras.", "Personalizar", self._toggle_custom),
                 ("photo", "Tu foto de fondo", "Pon la foto que quieras de tu PC.", "Elegir foto", self._choose_photo),
-                ("menu", "Menú rápido", "Una lista pequeña para lanzar sonidos sin abrir la app.", "Ver su atajo",
-                 lambda: self._open_view("atajos")),
                 ("copy", "Copia de todo", "Guarda o carga tus sonidos con sus teclas, apartados, volúmenes y temas.",
                  "Guardar o cargar", self._copy_menu),
                 ("reload", "Micro y cascos", "Vuelve a conectarlos. Úsalo si algo no se oye.", "Volver a conectar",
                  self.refresh_devices),
                 ("folder", "Carpeta de sonidos", "Donde están guardados tus sonidos.", "Abrir carpeta",
                  lambda: os.startfile(SOUNDS)),
-                ("help", "Conectar con Discord", "La guía, paso a paso.", "Ver la guía", self._open_guide),
-                ("book", "Cómo se usa todo", "El tutorial completo.", "Ver el tutorial", self._tutorial))):
+                ("help", "Ayuda", "La guía para conectarla con Discord y el tutorial completo.", "Tutorial", self._tutorial))):
             card = ctk.CTkFrame(panel, fg_color=PANEL, corner_radius=12, border_width=1, border_color=CARD)
-            card.grid(row=3 + i // 2, column=i % 2, sticky="ew", pady=(10, 0), padx=(6, 0) if i % 2 else (0, 6))
+            card.grid(row=4 + i // 2, column=i % 2, sticky="ew", pady=(10, 0), padx=(6, 0) if i % 2 else (0, 6))
             card.grid_columnconfigure(1, weight=1)
             ctk.CTkLabel(card, text=ICONS[icon], width=24, text_color=ACCENT, font=ctk.CTkFont(FONT_ICON, 15)).grid(
                 row=0, column=0, padx=(16, 10), pady=8)
@@ -580,6 +578,11 @@ class App(ctk.CTk):
             Tip(label, tip)
             if icon == "copy":
                 self.copy_button = button
+            elif icon == "help":
+                button.configure(width=94)
+                self._button(card, "Guía de Discord", self._open_guide, width=130, height=32, font=ctk.CTkFont(FONT, 13)).grid(
+                    row=0, column=1, sticky="e")
+        self._quick_card(panel).grid(row=3, column=0, columnspan=2, sticky="ew", pady=(10, 0))
 
         top = ctk.CTkFrame(self, fg_color="transparent")
         top.grid(row=5, column=0, sticky="ew", padx=20, pady=(16, 14))
@@ -625,7 +628,7 @@ class App(ctk.CTk):
 
         self.status = Caption(self, (FONT, -round(13 * scale)), MUTED, BG, height=round(22 * scale))
         self.status.grid(row=8, column=0, sticky="ew", padx=22, pady=(4, 10))
-        self.fixed_keys = {MENU: self.keys_view.menu_key, STOP: atajos.Group(self.stop_key, self.keys_view.stop_key)}
+        self.fixed_keys = {MENU: atajos.Group(self.quick_key, self.keys_view.menu_key), STOP: atajos.Group(self.stop_key, self.keys_view.stop_key)}
         self.views = {"sonidos": (top, self.board, dock), "config": (panel,), "atajos": (self.keys_view,)}
         self._show_view()
 
@@ -652,6 +655,46 @@ class App(ctk.CTk):
                 part.grid() if on else part.grid_remove()
             button.configure(fg_color=blend(ACCENT, 0.2) if on else PANEL, hover_color=blend(ACCENT, 0.28) if on else HOVER,
                              text_color=ACCENT if on else MUTED)
+
+    def _quick_card(self, parent):
+        """Los ajustes del menú rápido: su tecla, dónde sale y su tamaño."""
+        card = ctk.CTkFrame(parent, fg_color=PANEL, corner_radius=12, border_width=1, border_color=CARD)
+        card.grid_columnconfigure(2, weight=1)
+        ctk.CTkLabel(card, text=ICONS["menu"], width=24, text_color=ACCENT, font=ctk.CTkFont(FONT_ICON, 15)).grid(
+            row=0, column=0, padx=(16, 10), pady=8)
+        label = ctk.CTkLabel(card, text="Menú rápido", text_color=TEXT, font=ctk.CTkFont(FONT, 14))
+        label.grid(row=0, column=1)
+        Tip(label, "Una lista pequeña para lanzar sonidos sin abrir la app. Pulsa su tecla para cambiarla.")
+        self.quick_key = self._key_button(card, MENU)
+        self.quick_key.configure(width=190, height=32, corner_radius=8, font=ctk.CTkFont(FONT, 13))
+        self.quick_key.grid(row=0, column=2, sticky="w", padx=(14, 8))
+        font = ctk.CTkFont(FONT, 13)
+        for column, key, names, width in ((3, "quick_place", rapido.PLACES, 190),
+                                          (4, "quick_size", {k: name for k, (name, _) in rapido.SIZES.items()}, 110)):
+            menu = ctk.CTkOptionMenu(
+                card, values=list(names.values()), width=width, height=32, corner_radius=8, fg_color=CARD, button_color=CARD,
+                button_hover_color=HOVER, dynamic_resizing=False, text_color=TEXT, font=font, dropdown_font=font,
+                dropdown_fg_color=CARD, dropdown_hover_color=HOVER,
+                command=lambda name, k=key, all_=names: self._set_quick(k, next(x for x, n in all_.items() if n == name)))
+            menu.set(names.get(self.cfg[key]) or next(iter(names.values())))
+            menu.grid(row=0, column=column, padx=(0, 12 if column == 4 else 8))
+            setattr(self, key, menu)
+        return card
+
+    def _set_quick(self, key, value):
+        """Cambia el sitio o el tamaño del menú rápido y lo abre, para ver cómo queda."""
+        self.cfg[key] = value
+        self._save()
+        if self.quick:
+            self.quick.close()
+        self.after(150, self._toggle_quick)
+        if key == "quick_place" and value == "mio":
+            self.say("Arrástralo por la parte de abajo: se quedará donde lo dejes.", GREEN)
+
+    def _quick_moved(self, spot):
+        self.cfg["quick_place"], self.cfg["quick_spot"] = "mio", spot
+        self.quick_place.set(rapido.PLACES["mio"])
+        self._save_soon()
 
     def _device_card(self, parent, kind, title, color):
         """Tarjeta con el nombre a la izquierda y su dispositivo a la derecha. Devuelve el interior."""
@@ -1652,7 +1695,9 @@ class App(ctk.CTk):
         sounds = [(n, self._title(n), PADS[i % len(PADS)], key_label(self.cfg["keys"][n]) if n in self.cfg["keys"] else "")
                   for i, n in enumerate(names)]
         self.quick = rapido.QuickMenu(self, sounds, self._find, self.trigger, lambda: setattr(self, "quick", None),
-                                      SimpleNamespace(**temas.palette(self.theme)), self._get_window_scaling(), FONT, FONT_BOLD)
+                                      SimpleNamespace(**temas.palette(self.theme)),
+                                      self._get_window_scaling() * rapido.SIZES.get(self.cfg["quick_size"], ("", 1))[1],
+                                      FONT, FONT_BOLD, self.cfg["quick_place"], self.cfg["quick_spot"], self._quick_moved)
 
     # --- temas ---
     def find_theme(self, name):

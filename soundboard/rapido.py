@@ -15,6 +15,10 @@ user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.c_void_p]
 user32.MonitorFromPoint.argtypes, user32.MonitorFromPoint.restype = [wintypes.POINT, wintypes.DWORD], wintypes.HANDLE
 user32.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
 WIDTH, ROW, COLUMNS, SHOWN = 520, 42, 2, 9  # SHOWN: filas a la vista
+PLACES = {"centro": "En el centro", "raton": "Junto al ratón", "arriba-izquierda": "Arriba a la izquierda",
+          "arriba-derecha": "Arriba a la derecha", "abajo-izquierda": "Abajo a la izquierda",
+          "abajo-derecha": "Abajo a la derecha", "mio": "Donde yo lo deje"}
+SIZES = {"pequeno": ("Pequeño", 0.8), "normal": ("Normal", 1), "grande": ("Grande", 1.25)}
 
 
 class MonitorInfo(ctypes.Structure):
@@ -25,8 +29,10 @@ class QuickMenu(tk.Toplevel):
     # se dibuja con las mismas piezas que los sonidos de la ventana grande
     shape, fit = Board.shape, Board.fit
 
-    def __init__(self, app, sounds, find, play, closed, colors, scale, font, bold):
-        """sounds: lista de (nombre, título, color, atajo). find: filtra con lo escrito."""
+    def __init__(self, app, sounds, find, play, closed, colors, scale, font, bold, where="centro", spot=None, moved=None):
+        """sounds: lista de (nombre, título, color, atajo). find: filtra con lo escrito.
+
+        where: una de PLACES. spot: dónde se dejó la última vez. moved: se llama al arrastrarlo."""
         super().__init__(app, bg=temas.mix(colors.ACCENT, 0.6, colors.PANEL))
         self.withdraw()
         self.overrideredirect(True)
@@ -34,6 +40,7 @@ class QuickMenu(tk.Toplevel):
         self.sounds, self.find, self.play, self.closed, self.c, self.scale = sounds, find, play, closed, colors, scale
         self.glass, self.shapes, self.cut = 0, {}, {}
         self.rows, self.at = [], 0
+        self.where, self.spot, self.moved, self.grip = where, spot, moved, None
         px, c = self.px, colors
         self.fonts = {name: tkfont.Font(self, family=family, size=-px(size)) for name, family, size in (
             ("title", bold, 14), ("small", font, 12), ("search", font, 15))}
@@ -45,8 +52,13 @@ class QuickMenu(tk.Toplevel):
         rows = min(SHOWN, max(1, -(-len(sounds) // COLUMNS)))
         self.canvas = tk.Canvas(inside, bg=c.BG, highlightthickness=0, bd=0, height=px(rows * ROW), yscrollincrement=1)
         self.canvas.pack(fill="x", padx=px(9))
-        tk.Label(inside, text="Escribe para buscar  ·  1-9 o clic para lanzarlo  ·  Esc para cerrar", bg=c.BG, fg=c.MUTED,
-                 font=self.fonts["small"]).pack(pady=(px(6), px(10)))
+        hint = tk.Label(inside, text="Escribe para buscar  ·  1-9 o clic para lanzarlo  ·  Arrastra aquí para moverlo", bg=c.BG,
+                        fg=c.MUTED, font=self.fonts["small"], cursor="fleur")
+        hint.pack(fill="x", ipady=px(8))
+        for part in (hint, inside):
+            part.bind("<ButtonPress-1>", self._grab)
+            part.bind("<B1-Motion>", self._drag)
+            part.bind("<ButtonRelease-1>", self._drop)
         self.entry.bind("<Key>", self._key)
         self.entry.bind("<KeyRelease>", lambda _event: self._draw())
         self.bind("<MouseWheel>", lambda e: self._scroll(-e.delta / 120 * px(ROW)))
@@ -61,17 +73,43 @@ class QuickMenu(tk.Toplevel):
         return round(size * self.scale)
 
     def _place(self, width):
-        """En el centro de la pantalla donde está el ratón."""
+        """En la pantalla donde está el ratón, o en la que se dejó, y siempre entero a la vista."""
         self.update_idletasks()
         point, info = wintypes.POINT(), MonitorInfo(size=ctypes.sizeof(MonitorInfo))
         user32.GetCursorPos(ctypes.byref(point))
+        mouse = point.x, point.y
+        if self.where == "mio" and self.spot:
+            point.x, point.y = self.spot[0] + width // 2, self.spot[1] + self.winfo_reqheight() // 2
         user32.GetMonitorInfoW(user32.MonitorFromPoint(point, 2), ctypes.byref(info))
         work, height = info.work, self.winfo_reqheight()
-        self.geometry(f"{width}x{height}+{(work.left + work.right - width) // 2}+{(work.top + work.bottom - height) // 2}")
+        x, y, gap = (work.left + work.right - width) // 2, (work.top + work.bottom - height) // 2, self.px(16)
+        if self.where == "raton":
+            x, y = mouse[0] + gap, mouse[1] + gap
+        elif self.where == "mio" and self.spot:
+            x, y = self.spot
+        elif "-" in self.where:
+            x = work.left + gap if "izquierda" in self.where else work.right - width - gap
+            y = work.top + gap if "arriba" in self.where else work.bottom - height - gap
+        x, y = max(work.left, min(x, work.right - width)), max(work.top, min(y, work.bottom - height))
+        self.geometry(f"{width}x{height}+{x}+{y}")
         self.deiconify()
         self.update_idletasks()
         corner = ctypes.c_int(2)  # esquinas redondas, en Windows 11
         ctypes.windll.dwmapi.DwmSetWindowAttribute(wintypes.HWND(self._handle()), 33, ctypes.byref(corner), 4)
+
+    def _grab(self, event):
+        self.grip = event.x_root - self.winfo_x(), event.y_root - self.winfo_y()
+
+    def _drag(self, event):
+        if self.grip:
+            self.geometry(f"+{event.x_root - self.grip[0]}+{event.y_root - self.grip[1]}")
+            self.spot = event.x_root - self.grip[0], event.y_root - self.grip[1]
+            self.where = "mio"
+
+    def _drop(self, _event):
+        if self.grip and self.where == "mio" and self.moved:
+            self.moved(list(self.spot))
+        self.grip = None
 
     def _handle(self):
         return user32.GetAncestor(self.winfo_id(), 2)
