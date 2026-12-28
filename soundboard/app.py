@@ -63,13 +63,13 @@ def blend(color, amount, base=BG):
     return "#" + "".join(f"{round(a * amount + b * (1 - amount)):02x}" for a, b in zip(*pair))
 
 
-def mic_gain(position):
+def to_volume(position):
     """Del deslizador (0 a 2) al volumen: la mitad izquierda llega al normal y la derecha hasta 10 veces más."""
     return position if position <= 1 else 10 ** (position - 1)
 
 
-def mic_position(gain):
-    return gain if gain <= 1 else min(2.0, 1 + math.log10(gain))
+def to_position(volume):
+    return volume if volume <= 1 else min(2.0, 1 + math.log10(volume))
 
 
 def plain(text):
@@ -453,8 +453,8 @@ class App(ctk.CTk):
         Tip(self.mic_label, "100 % es tu voz normal, en el centro. A la derecha sube hasta 1000 %: suena muy fuerte "
                             "y distorsionada.")
         self.mic_label.grid(row=0, column=0, sticky="w")
-        self._slider(knobs, 0, 2, mic_position(self.cfg["mic_gain"]), GREEN,
-                     lambda v: self._mic_volume(mic_gain(v))).grid(row=1, column=0, sticky="ew", padx=(0, 10))
+        self._slider(knobs, 0, 2, to_position(self.cfg["mic_gain"]), GREEN,
+                     lambda v: self._mic_volume(to_volume(v))).grid(row=1, column=0, sticky="ew", padx=(0, 10))
         self._mic_volume(self.cfg["mic_gain"])
         self.gate_label = ctk.CTkLabel(knobs, text="", text_color=MUTED, font=small, height=20)
         Tip(self.gate_label, "Corta el micro cuando no hablas. Más a la derecha corta más; si se come tu voz, "
@@ -685,7 +685,7 @@ class App(ctk.CTk):
         small, bold = ctk.CTkFont(FONT, 13), ctk.CTkFont(FONT_BOLD, 14)
         ctk.CTkLabel(pop, text="Volumen", text_color=TEXT, font=bold).grid(
             row=0, column=0, padx=(14, 8), pady=(8, 0))
-        entry = self._number(pop, color, 200, lambda value: (slider.set(value), change(value, typing=True)),
+        entry = self._number(pop, color, 1000, lambda value: (slider.set(to_position(value)), change(value, typing=True)),
                              self._close_volume)
         entry.grid(row=0, column=1, pady=(8, 0))
         ctk.CTkLabel(pop, text="%", text_color=MUTED, font=bold).grid(
@@ -706,7 +706,7 @@ class App(ctk.CTk):
         entry.show(volume)
         ctk.CTkButton(pop, text="100%", width=48, height=26, corner_radius=6, fg_color=PANEL, hover_color=HOVER,
                       text_color=TEXT, font=small, command=reset).grid(row=0, column=3, padx=(0, 12), pady=(8, 0))
-        slider = self._slider(pop, 0, 2, volume, color, change)
+        slider = self._slider(pop, 0, 2, to_position(volume), color, lambda position: change(to_volume(position)))
         slider.configure(fg_color=BG)
         slider.grid(row=1, column=0, columnspan=4, sticky="ew", padx=10, pady=(6, 0))
 

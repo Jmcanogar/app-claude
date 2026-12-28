@@ -27,6 +27,7 @@ GATE_HOLD = 30             # bloques (300 ms) que sigue abierto al callarte
 MAX_COPIES = 40            # del mismo sonido a la vez
 FADE = 1920                # 40 ms
 LIMIT = 0.9                # tope de los sonidos juntos
+CLEAN = 2.0                # hasta este volumen un sonido no se satura; tus cascos no pasan de aquí
 VIRTUAL = ("cable", "voicemeeter", "vb-audio")
 
 
@@ -128,8 +129,10 @@ class Denoiser:
 class Player:
     """Sonidos que están sonando en una salida concreta. El mismo puede sonar varias veces a la vez."""
 
-    def __init__(self, volumes):
+    def __init__(self, volumes, top=None):
         self.volumes = volumes  # volumen propio de cada sonido; 1 si no está
+        self.top = top  # volumen máximo en esta salida
+        self.gain = 1.0
         self.lock = threading.Lock()
         self.voices = {}  # nombre: lista de [datos, posición], la última lanzada al final
         self.limit = 1.0
@@ -150,12 +153,23 @@ class Player:
         with self.lock:
             self._fade(key)
 
+    def _louder(self, key, chunk):
+        """Aplica el volumen del sonido. Por encima de CLEAN recorta los picos: así suena más fuerte de verdad."""
+        volume = self.volumes.get(key, 1.0)
+        if self.top:
+            volume = min(volume, self.top)
+        chunk = chunk * volume
+        if volume > CLEAN and self.gain > 0:
+            peak = LIMIT / self.gain
+            chunk = np.clip(chunk, -peak, peak)
+        return chunk
+
     def _fade(self, key):
         """Quita un sonido dejando que se apague en 40 ms, para que no suene un chasquido."""
         tail = np.zeros(FADE, dtype=np.float32)
         for data, pos in self.voices.pop(key, []):
             chunk = data[pos:pos + FADE]
-            tail[:len(chunk)] += chunk * self.volumes.get(key, 1.0)
+            tail[:len(chunk)] += self._louder(key, chunk)
         tail *= np.linspace(1, 0, FADE, dtype=np.float32)
         tail[:len(self.tail)] += self.tail
         self.tail = tail
@@ -168,12 +182,12 @@ class Player:
     def mix(self, frames, gain=1.0):
         out = np.zeros(frames, dtype=np.float32)
         with self.lock:
+            self.gain = gain
             for key, copies in list(self.voices.items()):
-                volume = self.volumes.get(key, 1.0)
                 for voice in copies:
                     data, pos = voice
                     chunk = data[pos:pos + frames]
-                    out[:len(chunk)] += chunk * volume
+                    out[:len(chunk)] += self._louder(key, chunk)
                     voice[1] = pos + frames
                 copies[:] = [voice for voice in copies if voice[1] < len(voice[0])]
                 if not copies:
@@ -216,7 +230,7 @@ class Engine:
         self.mic_level = 0.0
         self.volumes = {}
         self.to_discord = Player(self.volumes)
-        self.to_phones = Player(self.volumes)
+        self.to_phones = Player(self.volumes, CLEAN)
         self.streams = []
         self.beats = {}  # última señal de vida de cada dispositivo abierto
         self.discord_ok = False
