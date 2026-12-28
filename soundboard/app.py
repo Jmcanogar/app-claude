@@ -24,11 +24,13 @@ import sounddevice as sd
 
 import actualizar
 import arranque
+import atajos
 import audio
 import bandeja
 import copia
 import fondo
 import personalizar
+import rapido
 import temas
 import vbcable
 from tablero import Board, Caption, paint_widget
@@ -41,6 +43,7 @@ CONFIG = DATA / "config.json"
 PHOTOS = DATA / "fondos"
 SOUNDS_URL = "https://www.myinstants.com/es/index/es/"
 STOP = "__parar__"
+MENU = "__menu__"
 PREVIEW = "__recorte__"  # lo que suena al probar un recorte
 HIDDEN = "--oculta"  # arrancar en segundo plano, para el inicio de Windows
 UPDATED = "--actualizada"  # la abre el instalador al terminar de actualizarla
@@ -48,7 +51,7 @@ UPDATED = "--actualizada"  # la abre el instalador al terminar de actualizarla
 # BG, PANEL, CARD, HOVER, ACCENT, RED, GREEN, YELLOW, MUTED, TEXT y PADS: cambian con el tema
 globals().update(temas.palette(temas.PRESETS[temas.DEFAULT]))
 FONT, FONT_BOLD, FONT_ICON = "Segoe UI", "Segoe UI Semibold", "Segoe MDL2 Assets"
-ICONS = {"mic": "\ue720", "cable": "\ue8bd", "phones": "\ue7f6", "folder": "\ued25", "reload": "\ue72c", "copy": "\ue74e", "stop": "\ue71a", "play": "\uf5b0", "sound": "\ue767", "book": "\ue736", "theme": "\ue790", "help": "\ue897"}
+ICONS = {"mic": "\ue720", "cable": "\ue8bd", "phones": "\ue7f6", "folder": "\ued25", "reload": "\ue72c", "copy": "\ue74e", "stop": "\ue71a", "play": "\uf5b0", "sound": "\ue767", "book": "\ue736", "theme": "\ue790", "photo": "\ueb9f", "menu": "\ue8fd", "help": "\ue897"}
 SEGMENTS = 40
 
 MOD_ALT, MOD_CTRL, MOD_SHIFT, MOD_NOREPEAT = 1, 2, 4, 0x4000
@@ -274,6 +277,8 @@ class Hotkeys(threading.Thread):
 
 
 class App(ctk.CTk):
+    STOP, MENU, key_label = STOP, MENU, staticmethod(key_label)
+
     def __init__(self, hidden=False):
         # Python limpia la memoria desde cualquier hilo. Si le toca al del audio y hay restos de la ventana,
         # el audio espera a la ventana y la ventana al audio: aquí solo limpia la ventana, en _clean_memory
@@ -286,7 +291,7 @@ class App(ctk.CTk):
         SOUNDS.mkdir(parents=True, exist_ok=True)
         self.cfg = {"keys": {}, "mic": None, "cable": None, "phones": None,
                     "mic_gain": 1.0, "friends_gain": 0.3, "phones_gain": 0.4, "gate": -42.0,
-                    "voice_only": True, "volumes": {}, "tray_told": False, "background": True,
+                    "voice_only": True, "volumes": {}, "tray_told": False, "background": True, "menu_given": False,
                     "sections": [], "section_of": {}, "order": [], "size": None,
                     "guide": None, "windows_audio": None, "trims": {}, "theme": temas.DEFAULT, "themes": {}}
         try:
@@ -311,7 +316,7 @@ class App(ctk.CTk):
         self.downloads = None    # carpeta que se vigila tras pulsar «Descargar sonidos»
         self.downloads_from = self.downloads_until = 0
         self.downloads_seen, self.offered, self.toast = {}, [], None
-        self.guide = self.trim = self.custom = self.logo = None
+        self.guide = self.trim = self.custom = self.logo = self.quick = None
         self.view, self.custom_from = "sonidos", None  # pestaña abierta, y desde cuál se entró a personalizar
         self.photo = self.photo_key = self.photo_timer = self.place_timer = None
         self.update_state = None  # texto del aviso de versión nueva y si está trabajando
@@ -324,6 +329,11 @@ class App(ctk.CTk):
         self.files = None
         self.capturing = None
 
+        self.actions = queue.Queue()  # lo que piden otros hilos; lo hace _tick
+        if not self.cfg["menu_given"]:  # el menú rápido ya viene con su atajo; luego se puede cambiar o quitar
+            self.cfg["menu_given"] = True
+            if [MOD_ALT, 0x51] not in self.cfg["keys"].values():
+                self.cfg["keys"].setdefault(MENU, [MOD_ALT, 0x51])
         self._build()
         self.hotkeys = Hotkeys(self.trigger, lambda key: self.say(
             f"La tecla {key} ya la usa otro programa, pon otra", YELLOW))
@@ -343,7 +353,6 @@ class App(ctk.CTk):
         self.bind("<Button-3>", self._click_away, add="+")
         self.bind("<Configure>", self._resized, add="+")
         # la bandeja vive en otro hilo: deja aquí lo que hay que hacer y _tick lo ejecuta
-        self.actions = queue.Queue()
         self.tray = bandeja.Tray(HERE / "icono.ico", lambda: self.actions.put(self._show),
                                  self.engine.stop_all, lambda: self.actions.put(self._quit))
         tray_ok = self.tray.start()
@@ -437,10 +446,11 @@ class App(ctk.CTk):
         Caption(head, None, TEXT, BG, image=self.logo).grid(row=0, column=0, padx=(0, 12))
         Caption(head, (FONT_BOLD, -round(23 * scale)), TEXT, BG, "Soundboard").grid(row=0, column=1, sticky="w")
         self.view_buttons = {}
-        for column, (view, text, width) in enumerate((("sonidos", "Sonidos", 90), ("config", "Configuración", 128)), 3):
+        for column, (view, text, width) in enumerate((("sonidos", "Sonidos", 90), ("atajos", "Atajos", 80),
+                                                    ("config", "Configuración", 128)), 3):
             button = self.view_buttons[view] = self._button(head, text, lambda v=view: self._open_view(v), width=width)
             button.grid(row=0, column=column, padx=(0 if column == 3 else 8, 0))
-        self.search = ctk.CTkEntry(head, width=240, height=36, corner_radius=8, border_width=1, border_color=HOVER,
+        self.search = ctk.CTkEntry(head, width=200, height=36, corner_radius=8, border_width=1, border_color=HOVER,
                                    fg_color=PANEL, text_color=TEXT, placeholder_text="Buscar sonido  (Ctrl + F)",
                                    placeholder_text_color=MUTED, font=ctk.CTkFont(FONT, 14))
         self.search.grid(row=0, column=2, padx=(12, 14))
@@ -546,7 +556,10 @@ class App(ctk.CTk):
         self._show_start()
         Tip(self.menus["cable"], "Déjalo en CABLE Input. En Discord, elige como micro CABLE Output.")
         for i, (icon, title, tip, text, command) in enumerate((
-                ("theme", "Colores y fondo", "Temas hechos, tus colores y fotos de fondo.", "Personalizar", self._toggle_custom),
+                ("theme", "Temas y colores", "Temas hechos o con los colores que tú quieras.", "Personalizar", self._toggle_custom),
+                ("photo", "Tu foto de fondo", "Pon la foto que quieras de tu PC.", "Elegir foto", self._choose_photo),
+                ("menu", "Menú rápido", "Una lista pequeña para lanzar sonidos sin abrir la app.", "Ver su atajo",
+                 lambda: self._open_view("atajos")),
                 ("copy", "Copia de todo", "Guarda o carga tus sonidos con sus teclas, apartados, volúmenes y temas.",
                  "Guardar o cargar", self._copy_menu),
                 ("reload", "Micro y cascos", "Vuelve a conectarlos. Úsalo si algo no se oye.", "Volver a conectar",
@@ -587,6 +600,9 @@ class App(ctk.CTk):
         self.pads, self.lit, self.bars, self.times = {}, set(), set(), {}
         self.empty = self.board.note
 
+        self.keys_view = atajos.KeysView(self, SimpleNamespace(**temas.palette(self.theme)), FONT, FONT_BOLD)
+        self.keys_view.grid(row=3, column=0, rowspan=4, sticky="nsew", padx=20, pady=(16, 0))
+
         # abajo, siempre a mano: parar, el micro y tu volumen
         dock = ctk.CTkFrame(self, fg_color=PANEL, corner_radius=14, border_width=1, border_color=CARD)
         dock.grid(row=7, column=0, sticky="ew", padx=20, pady=(10, 0))
@@ -609,7 +625,8 @@ class App(ctk.CTk):
 
         self.status = Caption(self, (FONT, -round(13 * scale)), MUTED, BG, height=round(22 * scale))
         self.status.grid(row=8, column=0, sticky="ew", padx=22, pady=(4, 10))
-        self.views = {"sonidos": (top, self.board, dock), "config": (panel,)}
+        self.fixed_keys = {MENU: self.keys_view.menu_key, STOP: atajos.Group(self.stop_key, self.keys_view.stop_key)}
+        self.views = {"sonidos": (top, self.board, dock), "config": (panel,), "atajos": (self.keys_view,)}
         self._show_view()
 
     def _open_view(self, view):
@@ -620,6 +637,8 @@ class App(ctk.CTk):
             self._end_capture()
             self.say("")  # quita la ayuda de las teclas
         self.view = view
+        if view == "atajos":
+            self.keys_view.fill()
         self._show_view()
         self._apply_keys()
         if self.photo:
@@ -849,13 +868,11 @@ class App(ctk.CTk):
         self.board.clear()
         self.pads, self.lit, self.bars, self.times = {}, set(), set(), {}
         self.hover = None
-        self.key_buttons = {STOP: self.stop_key}
+        self.key_buttons = dict(self.fixed_keys)
         for i, name in enumerate(visible):
             card, color = self.board.add(name), PADS[i % len(PADS)]
-            title = Path(name).stem.replace("_", " ").replace("-", " ").strip()
-            title = title[:1].upper() + title[1:]
             self.pads[name], self.times[name] = (card.pad, color), card.time
-            card.pad.configure(text=title)
+            card.pad.configure(text=self._title(name))
             self._light(name, False)
             for part in (card.pad, card.icon, card.time):
                 self._bind_pad(part, name)
@@ -872,6 +889,8 @@ class App(ctk.CTk):
             self.empty.configure(text="")
         self.board.layout()
         self.board.scroll(-10 ** 6)
+        if self.view == "atajos":
+            self.keys_view.fill()
         self._place_soon()
 
     # --- apartados y orden ---
@@ -885,10 +904,18 @@ class App(ctk.CTk):
         section = self.cfg["section_of"].get(sound)
         return section if section in self.cfg["sections"] else None
 
+    @staticmethod
+    def _title(name):
+        title = Path(name).stem.replace("_", " ").replace("-", " ").strip()
+        return title[:1].upper() + title[1:]
+
+    def _find(self, text):
+        words = plain(text).split()
+        return [n for n in self._ordered() if all(w in plain(Path(n).stem) for w in words)] if self.files else []
+
     def _visible(self):
         if self.query:  # al buscar se miran todos los apartados
-            words = plain(self.query).split()
-            return [n for n in self._ordered() if all(w in plain(Path(n).stem) for w in words)]
+            return self._find(self.query)
         return [n for n in self._ordered() if self._section_of(n) == self.section]
 
     def _focus_search(self, _event=None):
@@ -1360,6 +1387,9 @@ class App(ctk.CTk):
         if name == STOP:
             self.engine.stop_all()
             return
+        if name == MENU:
+            self.actions.put(self._toggle_quick)
+            return
         threading.Thread(target=self._play, args=(name, only_me), daemon=True).start()
 
     def _play(self, name, only_me):
@@ -1475,7 +1505,7 @@ class App(ctk.CTk):
         if not target:
             return
         names = self._ordered()
-        settings = copia.settings_of({**self.cfg, "order": names}, names, STOP)
+        settings = copia.settings_of({**self.cfg, "order": names}, names, (STOP, MENU))
         photos = [PHOTOS / t["photo"] for t in self.cfg["themes"].values() if t["photo"] and (PHOTOS / t["photo"]).exists()]
         self.say("Guardando la copia…")
         self._in_background(lambda: copia.save(target, SOUNDS, names, settings, set(photos)), lambda _result, problem: self.say(
@@ -1486,7 +1516,7 @@ class App(ctk.CTk):
                                             filetypes=[("Copia de la Soundboard", "*.zip")])
         if source:
             self.say("Leyendo la copia…")
-            self._in_background(lambda: copia.load(source, DATA / "copia", audio.EXTENSIONS, STOP, KEY_NAMES),
+            self._in_background(lambda: copia.load(source, DATA / "copia", audio.EXTENSIONS, (STOP, MENU), KEY_NAMES),
                                 self._copy_read)
 
     def _copy_read(self, result, problem):
@@ -1503,7 +1533,7 @@ class App(ctk.CTk):
     def _apply_copy(self, names, data):
         """Mete los sonidos ya descomprimidos y pone sus ajustes."""
         mine = {n.lower(): n for n in self.files}  # para Windows, «Boom.mp3» y «boom.mp3» son el mismo
-        failed, placed = 0, {STOP: STOP}
+        failed, placed = 0, {STOP: STOP, MENU: MENU}
         for name in names:
             source, target = DATA / "copia" / name, SOUNDS / mine.get(name.lower(), name)
             try:
@@ -1517,7 +1547,7 @@ class App(ctk.CTk):
         cfg = self.cfg
         for part in copia.BY_SOUND:
             for name, real in placed.items():
-                if name != STOP or name in data[part]:
+                if name not in (STOP, MENU) or name in data[part]:
                     cfg[part].pop(real, None)
         for name, combo in data["keys"].items():
             if name in placed:
@@ -1600,6 +1630,30 @@ class App(ctk.CTk):
                                 lambda found, _problem: setattr(self, "version", found or version))
         self._in_background(lambda: actualizar.fetch(DATA / "actualizacion", self.version), done)
 
+    # --- atajos ---
+    def _use_keys(self, ideas):
+        self._end_capture()
+        for name, combo in ideas:
+            self.cfg["keys"][name] = combo
+            if name in self.key_buttons:
+                self.key_buttons[name].configure(text=self._key_text(name), **self._key_colors(name))
+        self._apply_keys()
+        self._save()
+        self.keys_view.fill()
+        self.say(f"{key_label(ideas[0][1])} lanza {self._title(ideas[0][0])}" if len(ideas) == 1 else
+                 f"Puestos {len(ideas)} atajos. Los ves debajo de cada sonido.", GREEN)
+
+    def _toggle_quick(self):
+        """Abre o cierra el menú rápido. También funciona con la ventana cerrada."""
+        if self.quick:
+            self.quick.close()
+            return
+        names = self._ordered() if self.files else []
+        sounds = [(n, self._title(n), PADS[i % len(PADS)], key_label(self.cfg["keys"][n]) if n in self.cfg["keys"] else "")
+                  for i, n in enumerate(names)]
+        self.quick = rapido.QuickMenu(self, sounds, self._find, self.trigger, lambda: setattr(self, "quick", None),
+                                      SimpleNamespace(**temas.palette(self.theme)), self._get_window_scaling(), FONT, FONT_BOLD)
+
     # --- temas ---
     def find_theme(self, name):
         return self.cfg["themes"].get(name) or temas.PRESETS.get(name)
@@ -1621,7 +1675,7 @@ class App(ctk.CTk):
         self._close_trim()
         self._close_guide()
         self._close_toast()
-        self.drag = self.custom = None
+        self.drag = self.custom = self.quick = None
         user32, hwnd = ctypes.windll.user32, wintypes.HWND(self.winfo_id())
         if not hidden:
             user32.SendMessageW(hwnd, 11, 0, 0)  # que Windows no enseñe la ventana a medio hacer
@@ -1727,6 +1781,12 @@ class App(ctk.CTk):
             self._tidy_photos()
             self._restyle()
 
+    def _choose_photo(self):
+        kinds = " ".join("*" + kind for kind in fondo.PHOTOS)
+        chosen = filedialog.askopenfilename(parent=self, title="Elige una foto", filetypes=[("Fotos", kinds)])
+        if chosen:
+            self._use_photo(Path(chosen))
+
     def _use_photo(self, path):
         """Guarda una copia de la foto junto a los ajustes: da igual si luego se borra o se mueve la original."""
         def work():
@@ -1813,7 +1873,7 @@ class App(ctk.CTk):
 
     def _wheel(self, event):
         under = str(self.winfo_containing(event.x_root, event.y_root))
-        for place in (self.custom, self.board):
+        for place in (self.custom, self.board, self.keys_view):
             if place and (under == str(place) or under.startswith(str(place) + ".")):
                 place.scroll(-event.delta / 120 * 70 * self._get_window_scaling())
                 return
@@ -1856,7 +1916,9 @@ class App(ctk.CTk):
         self.mouse = [MouseButton(vk) for vk in MOUSE]
         self.hotkeys.set({})  # para poder pulsar una tecla ya asignada
         self.key_buttons[name].configure(text="Pulsa tecla o ratón", fg_color=ACCENT, text_color=temas.ink(ACCENT))
-        self.say("F1-F11, teclado numérico, botones laterales del ratón o Ctrl/Alt + letra. Esc cancela; Retroceso o Supr la quitan.")
+        idea = atajos.recommend([name], self.cfg["keys"].values())
+        self.say("F1-F11, teclado numérico, botones laterales del ratón o Ctrl/Alt + letra. "
+                 + (f"Libre: {key_label(idea[0][1])}. " if idea else "") + "Esc cancela; Supr la quita.")
         self.focus_set()
 
     def _end_capture(self):
@@ -1900,6 +1962,8 @@ class App(ctk.CTk):
         self.say("")
         self._apply_keys()
         self._save()
+        if self.view == "atajos":
+            self.keys_view.fill()
 
     def _capture_mouse(self):
         for button in self.mouse:
@@ -1908,7 +1972,7 @@ class App(ctk.CTk):
                 return
 
     def _apply_keys(self):
-        self.hotkeys.set({n: c for n, c in self.cfg["keys"].items() if n == STOP or n in self.files})
+        self.hotkeys.set({n: c for n, c in self.cfg["keys"].items() if n in (STOP, MENU) or n in self.files})
 
     # --- guía para conectarla con Discord ---
     def _guide_state(self):

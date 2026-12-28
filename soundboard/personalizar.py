@@ -1,7 +1,6 @@
 """Panel de la derecha para elegir tema, colores y fondo. Los cambios se ven al momento."""
 import tkinter as tk
-from pathlib import Path
-from tkinter import colorchooser, filedialog
+from tkinter import colorchooser
 from types import SimpleNamespace
 
 import customtkinter as ctk
@@ -83,9 +82,12 @@ class Customizer(ctk.CTkFrame):
 
     # --- temas ---
     def _themes(self):
+        app = self.app
+        ctk.CTkButton(self._group(1, 2), text="Poner una foto mía de fondo", command=app._choose_photo, height=38, corner_radius=8,
+                      fg_color=self.c.ACCENT, hover_color=temas.mix(self.c.ACCENT, 0.8, self.c.PANEL),
+                      text_color=temas.ink(self.c.ACCENT), font=ctk.CTkFont(self.bold, 14)).grid(sticky="ew", padx=3)
         self._title("Temas")
         box = self._group(3)
-        app = self.app
         names = [*temas.PRESETS, *app.cfg["themes"]]
         for i, name in enumerate(names):
             self._sample(box, name, app.find_theme(name)).grid(row=i // 3, column=i % 3, padx=3, pady=3, sticky="ew")
@@ -152,11 +154,11 @@ class Customizer(ctk.CTkFrame):
         self._title("Fondo")
         box = self._group(3)
         for i, (kind, text) in enumerate(temas.BACKGROUNDS.items()):
-            action = (lambda k=kind: app._edit_theme(background=k)) if kind != "foto" or theme["photo"] else self._choose_photo
+            action = (lambda k=kind: app._edit_theme(background=k)) if kind != "foto" or theme["photo"] else app._choose_photo
             self._button(box, text, action, on=kind == theme["background"]).grid(
                 row=i // 3, column=i % 3, sticky="ew", padx=3, pady=3)
         if theme["background"] == "foto":
-            self._button(self._group(1, 5), "Cambiar la foto", self._choose_photo).grid(row=0, column=0, sticky="ew", padx=3)
+            self._button(self._group(1, 5), "Cambiar la foto", app._choose_photo).grid(row=0, column=0, sticky="ew", padx=3)
         if theme["background"] != "liso":
             self._share("Intensidad del fondo", 1 - theme["dim"], 0.1, 1, lambda v: app._edit_theme(live=True, dim=round(1 - v, 2)))
             self._share("Transparencia de los sonidos", theme["glass"], 0, 0.9,
@@ -178,9 +180,3 @@ class Customizer(ctk.CTkFrame):
                                button_hover_color=c.ACCENT, command=moved)
         slider.set(value)
         slider.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(4, 0))
-
-    def _choose_photo(self):
-        kinds = " ".join("*" + kind for kind in fondo.PHOTOS)
-        chosen = filedialog.askopenfilename(parent=self.app, title="Elige una foto", filetypes=[("Fotos", kinds)])
-        if chosen:
-            self.app._use_photo(Path(chosen))

@@ -15,9 +15,13 @@ MAX_SIZE = 4 * 1024 ** 3  # descomprimido; por si el archivo está hecho para ll
 NOT_A_COPY = "Ese archivo no es una copia de la Soundboard."
 
 
+def _set(extra):
+    return {extra} if isinstance(extra, str) else set(extra)
+
+
 def settings_of(cfg, names, extra):
     """Los ajustes que van en la copia. El micro y los cascos no: cambian de un PC a otro."""
-    wanted = set(names) | {extra}
+    wanted = set(names) | _set(extra)
     data = {part: {n: v for n, v in cfg[part].items() if n in wanted} for part in BY_SOUND}
     return json.dumps({"soundboard": 1, **data, "sections": cfg["sections"], "friends_gain": cfg["friends_gain"],
                        "theme": cfg["theme"], "themes": cfg["themes"],
@@ -58,7 +62,7 @@ def _clean(raw, names, extra, valid_keys):
               if 0 < len(n.strip()) <= 20 and n.isprintable() and n not in temas.PRESETS and temas.clean(t)}
     order = raw.get("order") if isinstance(raw.get("order"), list) else []
     return {
-        "keys": {n: c for n, c in part("keys").items() if n in names | {extra} and isinstance(c, list) and len(c) == 2
+        "keys": {n: c for n, c in part("keys").items() if n in names | _set(extra) and isinstance(c, list) and len(c) == 2
                  and all(type(x) is int for x in c) and 0 <= c[0] <= 7 and c[1] in valid_keys},
         "volumes": {n: v for n, v in part("volumes").items() if n in names and _number(v, 0, 10)},
         "section_of": {n: s for n, s in part("section_of").items() if n in names and s in sections},

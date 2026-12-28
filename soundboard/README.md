@@ -15,6 +15,8 @@ Hace falta Windows 10 u 11 de 64 bits. La app viene sin sonidos: se añaden con 
 - Atajos de teclado y botones del ratón para cada sonido, y uno para pararlos todos.
 - Volumen por sonido, y volumen aparte para ti y para tus amigos.
 - Apartados para ordenar los sonidos.
+- Menú rápido con Alt + Q para lanzar cualquier sonido sin abrir la app.
+- Recomienda un atajo libre para cada sonido.
 - Temas, colores a tu gusto y fotos de fondo.
 - Recortar los sonidos sin tocar el archivo original.
 - Copia de todo en un archivo, para llevarlo a otro PC.
@@ -32,6 +34,7 @@ Hace falta Windows 10 u 11 de 64 bits. La app viene sin sonidos: se añaden con 
 | `bandeja.py`, `arranque.py` | Icono junto al reloj y abrirse con Windows |
 | `tablero.py` | Los sonidos, dibujados sobre el fondo |
 | `personalizar.py`, `temas.py`, `fondo.py` | Temas, colores y fondos |
+| `rapido.py`, `atajos.py` | Menú rápido y atajos recomendados |
 | `copia.py` | Guardar y cargar una copia de todo |
 | `actualizar.py` | Buscar e instalar versiones nuevas |
 | `vbcable.py` | Instalación guiada de VB-CABLE |
