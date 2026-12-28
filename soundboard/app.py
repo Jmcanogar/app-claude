@@ -150,48 +150,108 @@ def held_mods():
     return sum(bit for bit, vk in ((MOD_CTRL, 0x11), (MOD_ALT, 0x12), (MOD_SHIFT, 0x10)) if state(vk) & 0x8000)
 
 
+HOOKPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+hooks = ctypes.WinDLL("user32")
+hooks.SetWindowsHookExW.argtypes = [ctypes.c_int, HOOKPROC, wintypes.HINSTANCE, wintypes.DWORD]
+hooks.SetWindowsHookExW.restype = wintypes.HHOOK
+hooks.UnhookWindowsHookEx.argtypes = [wintypes.HHOOK]
+hooks.CallNextHookEx.argtypes = [wintypes.HHOOK, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM]
+hooks.CallNextHookEx.restype = ctypes.c_ssize_t
+WHEEL_DOWN, WHEEL_UP, SIDE_DOWN, SIDE_UP = 0x0207, 0x0208, 0x020B, 0x020C
+WM_HOTKEY, WM_TIMER, WM_CHANGED, WM_CLICK = 0x0312, 0x0113, 0x8001, 0x8002
+
+
+class MouseEvent(ctypes.Structure):  # MSLLHOOKSTRUCT
+    _fields_ = [("point", wintypes.POINT), ("data", wintypes.DWORD), ("flags", wintypes.DWORD),
+                ("time", wintypes.DWORD), ("extra", ctypes.c_size_t)]
+
+
 class Hotkeys(threading.Thread):
-    """Atajos globales: funcionan aunque estés en un juego o en Discord."""
+    """Atajos globales: funcionan aunque estés en un juego o en Discord, y no llegan a ningún otro programa."""
 
     def __init__(self, on_press, on_fail):
         super().__init__(daemon=True)
         self.on_press, self.on_fail = on_press, on_fail
         self.requests = queue.Queue()
+        self.ident_win = None
+        self.mouse, self.swallowed, self.clicked = {}, set(), queue.SimpleQueue()
+        self.hook, self.proc = None, HOOKPROC(self._on_mouse)  # se guarda para que Python no lo borre
 
     def set(self, bindings):
         self.requests.put(dict(bindings))
+        if self.ident_win:
+            hooks.PostThreadMessageW(self.ident_win, WM_CHANGED, 0, 0)
+
+    def _match(self, vk):
+        """Atajo que toca con ese botón. Si hay varios, el que pide más teclas (Ctrl + lateral antes que lateral)."""
+        held = held_mods()
+        options = [(bin(mods).count("1"), name) for name, (mods, button) in self.mouse.items()
+                   if button == vk and mods & held == mods]
+        return max(options)[1] if options else None
+
+    def _on_mouse(self, code, message, data):
+        """Windows pregunta aquí antes de dar cada clic a nadie. Devolver 1 lo para. Tiene que ser rápido."""
+        if code == 0 and WHEEL_DOWN <= message <= SIDE_UP:
+            vk = 4
+            if message >= SIDE_DOWN:
+                vk = 4 + (MouseEvent.from_address(data).data >> 16)
+            if message in (WHEEL_DOWN, SIDE_DOWN):
+                name = self._match(vk)
+                if name:
+                    self.swallowed.add(vk)
+                    self.clicked.put(name)
+                    hooks.PostThreadMessageW(self.ident_win, WM_CLICK, 0, 0)
+                    return 1
+                self.swallowed.discard(vk)
+            elif message in (WHEEL_UP, SIDE_UP) and vk in self.swallowed:  # el navegador retrocede al soltar
+                self.swallowed.discard(vk)
+                return 1
+        return hooks.CallNextHookEx(None, code, message, data)
+
+    def _set_hook(self, wanted):
+        if self.hook:
+            hooks.UnhookWindowsHookEx(self.hook)
+        self.hook = hooks.SetWindowsHookExW(14, self.proc, None, 0) if wanted else None  # WH_MOUSE_LL
 
     def run(self):
         user32 = ctypes.windll.user32
         msg = wintypes.MSG()
-        active, mouse, buttons = {}, {}, []
-        while True:
-            try:
-                bindings = self.requests.get(timeout=0.015)
-                mouse = {name: combo for name, combo in bindings.items() if combo[1] in MOUSE}
-                buttons = [MouseButton(vk) for vk in {combo[1] for combo in mouse.values()}]
-                bindings = {name: combo for name, combo in bindings.items() if name not in mouse}
+        active, buttons = {}, []
+        user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 0)  # crea la cola de mensajes del hilo
+        self.ident_win = threading.get_native_id()
+        ctypes.windll.kernel32.SetThreadPriority(ctypes.c_void_p(-2), 15)  # el ratón pasa por aquí: sin esperas
+        user32.SetTimer(None, 0, 15, None)
+        while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            bindings = None
+            while not self.requests.empty():
+                bindings = self.requests.get()
+            if bindings is not None:
+                self.mouse = {name: combo for name, combo in bindings.items() if combo[1] in MOUSE}
+                buttons = [MouseButton(vk) for vk in {combo[1] for combo in self.mouse.values()}]
+                if self.mouse and not self.hook:
+                    self._set_hook(True)
                 for ident in active:
                     user32.UnregisterHotKey(None, ident)
                 active = {}
-                for ident, (name, (mods, vk)) in enumerate(bindings.items(), start=1):
+                keys = {name: combo for name, combo in bindings.items() if name not in self.mouse}
+                for ident, (name, (mods, vk)) in enumerate(keys.items(), start=1):
                     if user32.RegisterHotKey(None, ident, mods | MOD_NOREPEAT, vk):
                         active[ident] = name
                     else:
                         self.on_fail(key_label((mods, vk)))
-            except queue.Empty:
-                pass
-            while user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 1):
-                if msg.message == 0x0312 and msg.wParam in active:  # WM_HOTKEY
-                    self.on_press(active[msg.wParam])
-            for button in buttons:
-                if button.pressed():
-                    held = held_mods()
-                    # si hay varios con ese botón, gana el que pide más teclas (Ctrl + lateral antes que lateral)
-                    options = [(bin(mods).count("1"), name) for name, (mods, vk) in mouse.items()
-                               if vk == button.vk and mods & held == mods]
-                    if options:
-                        self.on_press(max(options)[1])
+            if msg.message == WM_HOTKEY and msg.wParam in active:
+                self.on_press(active[msg.wParam])
+            while not self.clicked.empty():
+                self.on_press(self.clicked.get())
+            if self.hook and not self.mouse and not self.swallowed:  # sin atajos de ratón no hace falta
+                self._set_hook(False)
+            if msg.message == WM_TIMER:
+                # Un atajo parado no cuenta como pulsado. Si aquí se ve uno, Windows ha dejado de avisar: se vuelve a pedir
+                for button in buttons:
+                    name = button.pressed() and self._match(button.vk)
+                    if name:
+                        self._set_hook(True)
+                        self.on_press(name)
 
 
 class App(ctk.CTk):
